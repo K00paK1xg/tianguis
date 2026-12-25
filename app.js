@@ -1,0 +1,497 @@
+'use strict';
+{
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const app = $('#app');
+const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const cap = s => s[0].toUpperCase() + s.slice(1);
+
+/* ---------- Everything that can be learned, as one list ---------- */
+const byId = {};
+const add = (id, game, u, d) => { byId[id] = { id, game, u, d }; };
+WORDS.forEach(w => add('w:' + w.id, 'bet', w.u, w));
+WORDS.filter(w => w.pl).forEach(w => add('p:' + w.id, 'stall', w.u, w));
+VERBS.forEach(v => v.f.forEach((_, i) => add('v:' + v.id + '-' + i, 'combi', v.u, { v, i })));
+LINES.forEach(l => add('l:' + l.id, 'line', l.u, l));
+GOSSIP.forEach(g => add('g:' + g.id, 'gossip', g.u, g));
+const ALL = Object.values(byId);
+
+/* ---------- Saved progress and the memory schedule ---------- */
+const KEY = 'tianguis-v1', MIN = 60e3, DAY = 864e5;
+const WAIT = [0, 10 * MIN, DAY, 3 * DAY, 7 * DAY, 16 * DAY, 35 * DAY];
+const freshStory = () => ({ at: 0, name: '', clock: CHAPTER.start, flags: {}, gold: {}, done: false });
+const cleanName = n => String(n || '').replace(/[^\p{L} -]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14);
+const fresh = () => ({ items: {}, pesos: 20, unit: 0, days: [], late: [0, 0], slips: {}, story: freshStory() });
+let S = fresh(), R = null;
+const clean = o => {
+  const s = fresh(), num = x => Number.isFinite(x) ? x : 0;
+  if (!o || typeof o !== 'object') return s;
+  for (const id in o.items || {}) if (byId[id]) { const x = o.items[id]; s.items[id] = { b: Math.min(6, Math.max(0, Math.floor(num(x.b)))), due: num(x.due) }; }
+  s.pesos = Math.max(0, num(o.pesos)); s.unit = [0, 1, 2].includes(o.unit) ? o.unit : 0;
+  s.days = Array.isArray(o.days) ? o.days.filter(d => /^\d{4}-\d\d?-\d\d?$/.test(d)) : [];
+  s.late = [num(o.late?.[0]), num(o.late?.[1])];
+  for (const k in SLIPS) if (num(o.slips?.[k]) > 0) s.slips[k] = num(o.slips[k]);
+  const t = o.story || {}; s.story.at = Math.min(SCENES.length, Math.max(0, Math.floor(num(t.at)))); s.story.name = cleanName(t.name); s.story.clock = num(t.clock) || CHAPTER.start; s.story.done = !!t.done;
+  for (const f of ['rude', 'waited', 'accused', 'kind', 'harsh', 'late', 'sus_beto', 'sus_tono', 'sus_diego', 'sus_chela']) if (t.flags?.[f]) s.story.flags[f] = true;
+  SCENES.forEach(x => { if (t.gold?.[x.id]) s.story.gold[x.id] = true; });
+  return s;
+};
+try { S = clean(JSON.parse(localStorage.getItem(KEY))); } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+const box = id => S.items[id]?.b ?? 0;
+
+// A right answer moves an item up only when it was due, so cramming cannot fake a strong memory.
+const TOPIC = {}; Object.entries({ serestar: 'g9 g10 g15 g19 l5 l9 l10 l15 l17 l24', tener: 'g3 g11 l3 l12', genero: 'g2 g4 g6', plural: 'g1 g7 g13 l2 l14', al: 'g17 l19', usted: 'l1 l8 l20 l22', derecho: 'g23' }).forEach(([t, ids]) => ids.split(' ').forEach(i => TOPIC[i] = t));
+const topicOf = id => TOPIC[id.slice(2)] || (/^w:derech/.test(id) ? 'derecho' : id[0] === 'v' ? 'verbo' : null);
+const slip = (t, n = 1) => { if (t) S.slips[t] = Math.max(0, (S.slips[t] || 0) + n); };
+function grade(id, ok, climb = true) {
+  slip(topicOf(id), ok ? -.5 : 1);
+  const now = Date.now(), old = S.items[id], b = old?.b ?? 0, due = !old || old.due <= now;
+  if (old && b >= 2 && due) { S.late[1]++; if (ok) S.late[0]++; }
+  if (ok && climb && due) S.items[id] = { b: Math.min(6, b + 1), due: now + WAIT[Math.min(6, b + 1)] };
+  else if (ok) S.items[id] = { b, due: due ? now + 10 * MIN : old.due };
+  else S.items[id] = { b: Math.floor(b / 2), due: now };
+  const d = new Date(), k = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  if (!S.days.includes(k)) S.days.push(k);
+  save();
+}
+
+/* ---------- Building a round ---------- */
+function build(game) {
+  const now = Date.now(), pool = ALL.filter(x => !game || x.game === game);
+  const due = pool.filter(x => S.items[x.id] && S.items[x.id].due <= now).sort((a, b) => S.items[a.id].due - S.items[b.id].due);
+  let isNew = pool.filter(x => !S.items[x.id] && x.u === S.unit);
+  if (game === 'combi') isNew = shuffle(isNew);
+  const size = game ? 8 : 12, waiting = dueCount();
+  // Reviews come first. New material slows, then stops, while reviews are waiting, so nothing piles up.
+  let fresh = waiting < 6 ? 5 : waiting < 14 ? 2 : 0;
+  if (!pool.some(x => S.items[x.id])) fresh = Math.max(fresh, 4); // first time in this game
+  let q = due.slice(0, size - Math.min(fresh, isNew.length));
+  if (game) q = q.concat(isNew.slice(0, Math.min(fresh, size - q.length)));
+  else {
+    const lanes = {}; for (const g of ['bet', 'stall', 'combi', 'line', 'gossip']) lanes[g] = isNew.filter(x => x.game === g); lanes.combi = shuffle(lanes.combi);
+    // Take turns between the games, words a little more often; start somewhere different each round
+    const order = ['bet', 'stall', 'bet', 'combi', 'line', 'bet', 'gossip', 'combi'], at = Object.keys(S.items).length % order.length;
+    for (let k = 0, n = 0; k < 16 && n < fresh && q.length < size; k++) { const l = lanes[order[(at + k) % order.length]]; if (l.length) { q.push(l.shift()); n++; } }
+  }
+  if (q.length < size) { // nothing left: practise the weakest
+    const rest = pool.filter(x => S.items[x.id] && !q.includes(x)).sort((a, b) => box(a.id) - box(b.id) || S.items[a.id].due - S.items[b.id].due);
+    q = q.concat(rest.slice(0, size - q.length));
+  }
+  return mix(q).map(x => x.id);
+}
+const dueCount = () => { const now = Date.now(); return Object.values(S.items).filter(x => x.due <= now).length; };
+function mix(q) { // never the same game twice running if it can be helped
+  const out = []; q = [...q];
+  while (q.length) { const last = out.at(-1)?.game; let i = q.findIndex(x => x.game !== last); if (i < 0) i = 0; out.push(q.splice(i, 1)[0]); }
+  return out;
+}
+function start(game) { R = { game, q: build(game), i: 0, miss: [], won: 0 }; next(); }
+function again(id, gap = 3) { R.q.splice(Math.min(R.q.length, R.i + gap), 0, id); }
+
+/* ---------- Speech ---------- */
+let voice = null, canTalk = 'speechSynthesis' in window;
+const findVoice = () => { try { const v = speechSynthesis.getVoices().filter(x => /^es/i.test(x.lang)); voice = v.find(x => /es[-_]MX/i.test(x.lang)) || v.find(x => /es[-_](US|419)/i.test(x.lang)) || v[0] || null; } catch { canTalk = false; } };
+if (canTalk) { findVoice(); try { speechSynthesis.addEventListener('voiceschanged', findVoice); } catch {} }
+function say(t, slow, pitch = 1) {
+  if (!canTalk || !voice) return;
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.voice = voice; u.lang = voice.lang; u.rate = slow ? .6 : .9; u.pitch = pitch; speechSynthesis.speak(u); } catch {}
+}
+const hear = (t, label = 'Hear it') => voice ? `<button class="pill" data-say="${t}">${label}</button>` : '';
+
+// A cracked bell: a few clashing tones that die too soon
+function clonk() {
+  try {
+    const A = new (window.AudioContext || window.webkitAudioContext)();
+    for (const at of [.05, .75]) [[196, .5, .32], [311, .4, .2], [467, .28, .15], [739, .18, .09]].forEach(([f, v, len]) => { const o = A.createOscillator(), g = A.createGain(), t = A.currentTime + at; o.type = 'triangle'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * .93, t + len); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v * .5, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g).connect(A.destination); o.start(t); o.stop(t + len + .05); });
+    setTimeout(() => A.close(), 2500);
+  } catch {}
+}
+
+/* ---------- Checking typed answers ---------- */
+const norm = s => s.normalize('NFC').toLowerCase().replace(/[’']/g, '').replace(/[¿?¡!.,;:…]/g, ' ').replace(/\s+/g, ' ').trim();
+const flat = s => norm(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const ARTICLE = /^(el|la|los|las|un|una) /;
+function judge(input, answers) {
+  const t = norm(input), f = flat(input);
+  if (!t) return { ok: false };
+  for (const a of answers) if (norm(a) === t) return { ok: true };
+  for (const a of answers) if (flat(a) === f) return { ok: true, tip: `Mind the accents: <b>${a}</b>.` };
+  for (const a of answers) if (ARTICLE.test(norm(a))) {
+    const bare = flat(a).replace(ARTICLE, '');
+    if (f === bare) return { ok: true, tip: `Learn it with its article: <b>${a}</b>.` };
+    if (ARTICLE.test(f) && f.replace(ARTICLE, '') === bare) {
+      const g = /^(un|una) /.exec(f)?.[1], art = norm(a).split(' ')[0];
+      if ((g === 'un' && art === 'el') || (g === 'una' && art === 'la')) return { ok: true, tip: `That says "a". With "the" it is <b>${a}</b>.` };
+      return { ok: false, tip: 'Right word, wrong article.' };
+    }
+  }
+  return { ok: false };
+}
+
+/* ---------- Drawings ---------- */
+const svg = (b, v = '0 0 64 64') => `<svg viewBox="${v}" aria-hidden="true">${b}</svg>`;
+const leaf = '<path d="M32 16q2-12 14-11-2 11-14 11z" fill="#2f8f3a"/>';
+const PIC = {
+  aguacate: '<path d="M32 5c9 0 11 13 15 23 7 17-2 31-15 31S10 45 17 28C21 18 23 5 32 5z" fill="#2e5d2a"/><path d="M32 11c6 0 8 11 11 19 5 14-1 23-11 23s-16-9-11-23c3-8 5-19 11-19z" fill="#d9e67a"/><circle cx="32" cy="40" r="9" fill="#8a4b22"/><circle cx="29" cy="37" r="2.5" fill="#c08250"/>',
+  jitomate: '<ellipse cx="32" cy="37" rx="24" ry="21" fill="#e2231a"/><ellipse cx="22" cy="30" rx="5" ry="3.5" fill="#ff8b7d"/><path d="M32 22l-13-5 11-1 2-10 2 10 11 1z" fill="#2f8f3a"/>',
+  limon: '<ellipse cx="32" cy="35" rx="23" ry="19" fill="#4fae32"/><path d="M53 31l7 4-7 5z" fill="#4fae32"/><ellipse cx="24" cy="28" rx="6" ry="3.5" fill="#a8dd7d"/>',
+  mango: '<path d="M14 42C8 22 28 10 44 16c13 5 12 24 2 34-10 9-28 7-32-8z" fill="#ffab1a"/><path d="M44 16c13 5 12 24 2 34 3-14 4-24-2-34z" fill="#f2542d"/><path d="M42 16q0-9 9-11-1 9-9 11z" fill="#2f8f3a"/>',
+  elote: '<path d="M32 4c9 0 11 16 11 28S38 56 32 56s-11-12-11-24S23 4 32 4z" fill="#ffd23e"/><path d="M23 18h18M21 26h22M21 34h22M22 42h20M28 6v46M36 6v46" stroke="#d99a12" stroke-width="1.8"/><path d="M12 26c1 20 8 33 20 34-7-8-9-20-20-34zM52 26c-1 20-8 33-20 34 7-8 9-20 20-34z" fill="#3f9b3c"/>',
+  chile: '<path d="M18 16c14-6 24 4 23 18-1 11 6 17 15 19-19 7-30-3-31-18-1-8-3-10-9-12z" fill="#d6171e"/><path d="M12 24c-1-8 4-12 11-10l-1 10zM15 15q-5-4-4-10" fill="#2f8f3a" stroke="#2f8f3a" stroke-width="4" stroke-linecap="round"/>',
+  cebolla: '<path d="M32 10c2 9 24 12 24 28 0 13-12 19-24 19S8 51 8 38c0-16 22-19 24-28z" fill="#fff" stroke="#b2628f" stroke-width="3"/><path d="M32 14c-9 14-9 30 0 41M32 14c9 14 9 30 0 41" fill="none" stroke="#d6a1c1" stroke-width="2.5"/><path d="M28 12l-3-8M32 11V3M36 12l3-8" stroke="#3f9b3c" stroke-width="3" stroke-linecap="round"/>',
+  naranja: '<circle cx="32" cy="37" r="22" fill="#ff8a00"/><circle cx="24" cy="29" r="4" fill="#ffc078"/><circle cx="37" cy="44" r="1.4" fill="#c96500"/><circle cx="43" cy="36" r="1.4" fill="#c96500"/><circle cx="30" cy="50" r="1.4" fill="#c96500"/>' + leaf,
+  pina: '<ellipse cx="32" cy="41" rx="16" ry="20" fill="#f3a81c"/><path d="M19 30l25 22M17 40l19 19M27 23l21 18M45 30L20 52M47 40L28 59M37 23L16 41" stroke="#b06b0c" stroke-width="2"/><path d="M32 24L18 9l10 5 4-12 4 12 10-5z" fill="#2f8f3a"/>',
+  sandia: '<path d="M4 22h56a28 28 0 0 1-56 0z" fill="#2f8f3a"/><path d="M9 22h46a23 23 0 0 1-46 0z" fill="#fff"/><path d="M12 22h40a20 20 0 0 1-40 0z" fill="#ef3340"/><path d="M22 27v4M32 30v4M42 27v4" stroke="#2b0a1f" stroke-width="3" stroke-linecap="round"/>',
+  zanahoria: '<path d="M20 22c6-7 18-7 24 0-1 16-6 29-12 39-6-10-11-23-12-39z" fill="#ff7a14"/><path d="M23 31h9M34 39h7M27 47h6" stroke="#c75300" stroke-width="2.5" stroke-linecap="round"/><path d="M32 20L22 5M32 20V3M32 20L42 5" stroke="#3f9b3c" stroke-width="5" stroke-linecap="round"/>',
+  papa: '<path d="M10 38c-2-14 12-24 26-23 15 1 22 13 18 25-4 13-16 17-28 14-9-2-15-8-16-16z" fill="#c99455"/><circle cx="25" cy="30" r="2" fill="#7d5527"/><circle cx="41" cy="27" r="2" fill="#7d5527"/><circle cx="34" cy="43" r="2" fill="#7d5527"/><circle cx="46" cy="39" r="2" fill="#7d5527"/>'
+};
+const VAN = '<path d="M4 34V12q0-7 7-7h43q8 0 10 9l3 14v6z" fill="#fff" stroke="#2b0a1f" stroke-width="2"/><path d="M4 24h62l1 5v5H4z" fill="#00857a"/><path d="M9 10h12v11H9zM25 10h12v11H25zM41 10h14l5 11H41z" fill="#2b0a1f"/><circle cx="18" cy="35" r="6" fill="#2b0a1f"/><circle cx="53" cy="35" r="6" fill="#2b0a1f"/><circle cx="18" cy="35" r="2.3" fill="#fff"/><circle cx="53" cy="35" r="2.3" fill="#fff"/>';
+const ICON = {
+  stall: svg('<path d="M6 8h52v12H6z" fill="#d4006f"/><path d="M6 20h10v5a5 5 0 0 1-10 0zM27 20h10v5a5 5 0 0 1-10 0zM48 20h10v5a5 5 0 0 1-10 0z" fill="#d4006f"/><path d="M16 20h11v5a5 5 0 0 1-11 0zM37 20h11v5a5 5 0 0 1-11 0z" fill="#ffb81c"/><path d="M10 30v28M54 30v28" stroke="#8a4b22" stroke-width="4"/><path d="M6 44h52v14H6z" fill="#00857a"/><circle cx="21" cy="39" r="6" fill="#e2231a"/><circle cx="33" cy="39" r="6" fill="#ff8a00"/><circle cx="45" cy="39" r="6" fill="#4fae32"/>'),
+  combi: svg(VAN, '-2 -14 74 68'),
+  gossip: svg('<path d="M4 8h38q6 0 6 6v16q0 6-6 6H20L8 46V36q-4 0-4-6z" fill="#00857a"/><path d="M26 42h22q8 0 8-8V24q4 1 4 6v20q0 5-4 5v8l-9-8H32q-6 0-6-6z" fill="#ffb81c"/><path d="M12 18h26M12 26h16" stroke="#fff" stroke-width="4" stroke-linecap="round"/>'),
+  line: svg('<circle cx="24" cy="20" r="12" fill="#d4006f"/><path d="M4 60c0-16 8-24 20-24s20 8 20 24z" fill="#d4006f"/><path d="M42 14q6 6 0 12M49 9q11 11 0 22" fill="none" stroke="#ffb81c" stroke-width="5" stroke-linecap="round"/>'),
+  bet: svg('<ellipse cx="32" cy="48" rx="24" ry="10" fill="#b97a00"/><ellipse cx="32" cy="42" rx="24" ry="10" fill="#ffb81c"/><ellipse cx="32" cy="34" rx="24" ry="10" fill="#b97a00"/><ellipse cx="32" cy="27" rx="24" ry="10" fill="#ffb81c"/><ellipse cx="32" cy="27" rx="15" ry="5.5" fill="none" stroke="#b97a00" stroke-width="2.5"/>')
+};
+const GAMES = [
+  ['bet', 'La apuesta', 'Bet pesos on how sure you are, then recall the word.'],
+  ['stall', 'El puesto', 'Customers speak. Fill the basket with what they ordered.'],
+  ['combi', 'La combi', 'Every rider needs the right verb form before you can leave.'],
+  ['gossip', 'El chisme', 'The group chat is juicy. Catch the mistake, if there is one.'],
+  ['line', 'Te toca', "You're next in line. Build the sentence, then learn to say it."]
+];
+
+/* ---------- Home ---------- */
+function home() {
+  R = null; window.scrollTo(0, 0);
+  const now = Date.now(), seen = Object.keys(S.items), due = seen.filter(id => S.items[id].due <= now).length;
+  const strong = seen.filter(id => S.items[id].b >= 5).length, [a, b] = S.late;
+  let stripes = ''; for (let i = 0; i < 12; i++) stripes += `<path d="M${i * 40} 0h40v50a20 20 0 0 1-40 0z" fill="${i % 2 ? '#fff' : '#ffb81c'}"/>`;
+  const T = S.story, sc = SCENES[Math.min(T.at, SCENES.length - 1)], kept = held(), ri = rankAt(kept), up = RANKS[ri + 1];
+  app.innerHTML = `
+  <header class="hero"><div class="stage tall">${ART.scene(T.done ? 'noche' : 'plaza', T.done ? 'night' : 'day', 'chela', T.done ? 'happy' : 'worry')}<svg class="awning" viewBox="0 0 480 74" preserveAspectRatio="none" aria-hidden="true">${stripes}</svg></div><div class="counter"></div>
+    <div class="wrap"><h1>Tianguis</h1><p>${T.done ? 'The bell rang, after its own fashion. Oaxaca is next, once that chapter is written.' : T.at ? `Chapter 1, ${CHAPTER.title}. Next: ${sc.en}.` : 'The town bell has vanished on fiesta day. Every clue is in Mexican Spanish.'}</p>
+      ${T.done ? '<button class="main" id="tale">Play the chapter again</button>' : `<button class="main" id="tale">${T.at ? 'Continue: ' + sc.es : 'Start the story'}</button>`}
+      <button class="second" id="go">${due ? `Practice round, ${due} to review` : 'Practice round'}</button></div></header>
+  <div class="wrap">
+    <div class="who">${ART.chispa(stageAt(kept))}<div><h2>${RANKS[ri][0]}</h2><p>${RANKS[ri][2]}.</p><i><u style="width:${up ? Math.round((kept - RANKS[ri][1]) / (up[1] - RANKS[ri][1]) * 100) : 100}%"></u></i><p class="quiet">${up ? `${up[1] - kept} more remembered after a day to reach ${up[0]}` : 'Top rank'}</p></div></div>
+    ${due >= 14 ? `<p><b>New words are paused.</b> You have ${due} to review, and clearing those first is what makes them stick.</p>` : ''}<p class="quiet">Rank comes only from Spanish you still know a day or more later. Chispa grows with it.</p>
+    <section><h2>Your journal</h2><div class="journal">${SCENES.map((x, i) => { const open = i < T.at || T.done; return `<button data-scene="${i}" class="${T.gold[x.id] ? 'gold' : ''}" ${open ? '' : 'disabled'} aria-label="${open ? 'Replay ' + x.es + (T.gold[x.id] ? ', gold' : '') : 'Not reached yet'}"><span>${open ? ART.scene(x.bg, x.bg === 'noche' ? 'night' : i > 3 ? 'late' : 'day') : ''}</span>${open ? x.es : '???'}</button>`; }).join('')}</div><p class="quiet">A gold border means no slips and no English.</p>${T.at || T.done ? `<details class="notes"><summary>Case notes</summary>${SCENES.slice(0, T.done ? SCENES.length : T.at).map(x => `<div class="vn-note"><p class="note-es" lang="es">${x.clue[0]}</p><p class="quiet">${x.clue[1]}</p></div>`).join('')}</details>` : ''}</section>
+    <div class="stats"><div><b>$${S.pesos}</b><span>pesos</span></div><div><b>${seen.length}</b><span>started of ${ALL.length}</span></div><div><b>${strong}</b><span>held for a week+</span></div><div><b>${b ? Math.round(a / b * 100) + '%' : 'Not yet'}</b><span>recalled after a day+</span></div></div>
+    <section><h2>Practice: where new words come from</h2><div class="units">${UNITS.map((u, i) => { const t = ALL.filter(x => x.u === i), p = t.reduce((n, x) => n + Math.min(4, box(x.id)), 0) / t.length / 4; return `<button aria-pressed="${S.unit === i}" data-unit="${i}">${u.name}<i><u style="width:${Math.round(p * 100)}%"></u></i></button>`; }).join('')}</div>
+      <p class="quiet" style="margin-top:8px">${UNITS[S.unit].goal}. Reviews always come from everything you've started.</p></section>
+    <section class="games"><h2>Pick one game</h2>${GAMES.map(([k, n, d]) => `<button data-game="${k}">${ICON[k]}<span><b>${n}</b>${d}</span></button>`).join('')}</section>
+    <section><h2>Grammar on one page</h2>${NOTES[S.unit].map(([h, t]) => `<details><summary>${h}</summary><p>${t}</p></details>`).join('')}</section>
+    <section><h2>Your progress is on this device only</h2>
+      <p class="quiet">Clearing browser data erases it. Copy this backup somewhere safe, or paste one in to restore it.</p>
+      <label class="sr" for="bk">Backup code</label><textarea id="bk" rows="3" style="margin:10px 0" spellcheck="false"></textarea>
+      <div class="row"><button class="pill" id="copy">Copy backup</button><button class="pill" id="restore">Restore from box</button></div><p id="bkmsg" class="quiet" role="status" style="margin:8px 0 30px"></p></section>
+  </div>`;
+  $('#go').onclick = () => start(null);
+  $('#tale').onclick = () => { if (T.done) { S.story = Object.assign(freshStory(), { name: T.name, gold: T.gold }); save(); } S.story.name ? play(S.story.at) : askName(); };
+  $$('[data-scene]').forEach(x => x.onclick = () => play(+x.dataset.scene, true));
+  $$('[data-unit]').forEach(x => x.onclick = () => { S.unit = +x.dataset.unit; save(); const y = scrollY; home(); window.scrollTo(0, y); $(`[data-unit="${S.unit}"]`).focus({ preventScroll: true }); });
+  $$('[data-game]').forEach(x => x.onclick = () => start(x.dataset.game));
+  $('#copy').onclick = () => { const t = JSON.stringify(S); $('#bk').value = t; const m = $('#bkmsg'), no = () => { $('#bk').select(); m.textContent = 'Select the text above and copy it.'; }; try { navigator.clipboard.writeText(t).then(() => m.textContent = 'Backup copied.', no); } catch { no(); } };
+  $('#restore').onclick = () => { try { const o = JSON.parse($('#bk').value); if (!o.items) throw 0; S = clean(o); save(); home(); $('#bkmsg').textContent = 'Progress restored.'; } catch { $('#bkmsg').textContent = "That isn't a Tianguis backup. Paste the whole code, including the curly brackets."; } };
+}
+
+/* ---------- Round frame ---------- */
+function next() {
+  if (R.i >= R.q.length) return finish();
+  const x = byId[R.q[R.i]];
+  app.innerHTML = `<div class="wrap play"><div class="top"><button class="link" id="quit">Leave</button><div class="road" role="img" aria-label="Question ${R.i + 1} of ${R.q.length}"><svg viewBox="0 0 72 44" style="left:${6 + 88 * R.i / R.q.length}%">${VAN}</svg></div><span class="pesos">$${S.pesos}</span></div><div id="q"></div></div><div class="dock"><div class="wrap" id="dock"></div></div>`;
+  $('#quit').onclick = home; window.scrollTo(0, 0);
+  PLAY[x.game](x, $('#q'));
+}
+const dock = (html, cls = '') => { $('#dock').innerHTML = html; $('.dock').className = 'dock ' + cls; };
+function checkButton(fn, label = 'Check') { dock(`<button class="main" id="chk" disabled>${label}</button>`); $('#chk').onclick = fn; }
+const ready = on => { const c = $('#chk'); if (c) c.disabled = !on; };
+
+// r: ok, pesos, ans (Spanish shown), en, why, extra, climb
+function result(x, r) {
+  if (!r.graded) grade(x.id, r.ok, r.climb !== false);
+  const p = r.pesos ?? (r.ok ? 5 : 0); S.pesos = Math.max(0, S.pesos + p); R.won += p; save();
+  if (!r.ok) { if (!R.miss.some(m => m.id === x.id)) R.miss.push({ id: x.id, ans: r.ans, en: r.en, why: r.why }); if (R.q.filter(i => i === x.id).length < 3) again(x.id, 4); }
+  $$('#q button:not([data-say]),#q input').forEach(b => b.disabled = true);
+  $('.pesos').textContent = '$' + S.pesos;
+  const head = r.head || (r.ok ? pick(['¡Eso!', '¡Órale!', '¡Muy bien!', '¡Así es!']) : 'Not quite');
+  dock(`<h3>${head}${p ? ` ${p > 0 ? '+' : '−'}$${Math.abs(p)}` : ''}</h3>${r.tip ? `<p>${r.tip}</p>` : ''}<p class="ans">${r.ans}</p>${r.en ? `<p>${r.en}</p>` : ''}${r.why ? `<p>${r.why}</p>` : ''}${r.extra || ''}<div class="row" style="margin-bottom:10px">${hear(r.ans.replace(/<[^>]+>/g, ''))}</div><button class="main" id="nxt">Continue</button>`, r.ok ? 'good' : 'bad');
+  $('#live').textContent = head + '. ' + r.ans.replace(/<[^>]+>/g, '');
+  R.i++; $('#nxt').onclick = next; $('#nxt').focus({ preventScroll: true }); say(r.ans.replace(/<[^>]+>/g, ''));
+}
+function finish() {
+  const x = R; window.scrollTo(0, 0);
+  app.innerHTML = `<div class="hero"><div class="wrap" style="padding-bottom:22px;padding-top:28px"><h1>${x.miss.length ? 'Round done' : 'Clean round'}</h1><p>${x.won >= 0 ? `You made $${x.won}.` : `You lost $${-x.won}. Bet smaller when you're guessing.`} You have $${S.pesos}.</p></div><div class="counter"></div></div>
+  <div class="wrap"><section>${x.miss.length ? `<h2>Worth another look</h2>${x.miss.map(m => `<div class="miss"><b>${m.ans}</b><p>${m.en || ''}</p>${m.why ? `<p class="quiet">${m.why}</p>` : ''}</div>`).join('')}` : '<p>Nothing missed. These come back just before you would forget them.</p>'}</section>
+  <div class="row" style="padding-bottom:30px"><button class="main" id="more">Play another round</button><button class="link" id="hm">Back to the market</button></div></div>`;
+  const g = x.game; R = null; $('#more').onclick = () => start(g); $('#hm').onclick = home;
+}
+
+/* ---------- Typing helpers ---------- */
+const KEYS = '<div class="keys">' + [...'áéíóúñ'].map(k => `<button type="button" data-key="${k}" aria-label="Insert ${k}">${k}</button>`).join('') + '</div>';
+const field = label => `<label class="sr" for="in">${label}</label><input id="in" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Type it in Spanish">${KEYS}`;
+function wireField(go) {
+  const f = $('#in'); f.oninput = () => ready(f.value.trim());
+  f.onkeydown = e => { if (e.key === 'Enter' && f.value.trim()) { e.preventDefault(); go(); } };
+  $$('[data-key]').forEach(b => { b.onpointerdown = e => e.preventDefault(); b.onclick = () => { f.setRangeText(b.dataset.key, f.selectionStart, f.selectionEnd, 'end'); f.focus(); ready(true); }; });
+}
+
+/* ---------- The games ---------- */
+const NUM = ['', 'un', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho'];
+const count = (w, n) => n === 1 ? (w.es.startsWith('la ') ? 'una ' : 'un ') + w.es.split(' ')[1] : NUM[n] + ' ' + w.pl;
+const enOne = w => w.en.replace(/^the /, '');
+const EN_PL = { jitomate: 'red tomatoes', papa: 'potatoes', elote: 'corn cobs' };
+const countEn = (w, n) => n === 1 ? (/^[aeiou]/.test(enOne(w)) ? 'an ' : 'a ') + enOne(w) : n + ' ' + (EN_PL[w.id] || enOne(w) + 's');
+
+const PLAY = {
+  /* Bet on your memory */
+  bet(x, el) {
+    const w = x.d;
+    if (!S.items[x.id]) { // first meeting: learn it, then recall it a few turns later
+      el.innerHTML = `<div class="card">${PIC[w.id] && w.pl ? svg(PIC[w.id]) : ''}<p class="quiet">New word</p><p class="big">${w.es}</p><p><b>${w.en}</b></p><div class="row" style="justify-content:center;margin:12px 0">${hear(w.es)}${hear(w.ex, 'Hear the example')}</div><p>${w.ex}</p><p class="quiet">${w.exEn}</p></div>${w.note ? `<div class="bubble">${w.note}</div>` : ''}`;
+      dock('<p class="quiet">Say it out loud twice. You will be asked for it shortly.</p><button class="main" id="nxt">Got it</button>');
+      say(w.es);
+      $('#nxt').onclick = () => { S.items[x.id] = { b: 0, due: Date.now() }; save(); again(x.id, 4); R.i++; next(); };
+      return;
+    }
+    let stake = 5; const stakes = [[1, 'Guessing'], [5, 'Fairly sure'], [10, 'Certain']];
+    el.innerHTML = `<h2>${cap(w.en)}</h2><p class="quiet">How sure are you? Win the bet if you get it right, lose it if you don't.</p><div class="stakes">${stakes.map(([n, t]) => `<button class="pill" data-st="${n}" aria-pressed="${n === 5}"><b>$${n}</b>${t}</button>`).join('')}</div>${field('Your answer in Spanish')}`;
+    const go = () => {
+      const r = judge($('#in').value, [w.es, ...(w.alt || [])]);
+      result(x, { ok: r.ok, tip: r.tip, pesos: r.ok ? stake : -Math.min(stake, S.pesos), climb: stake > 1, ans: w.es, en: `${w.ex} ${w.exEn}`, why: w.note, head: !r.ok && stake === 10 ? 'Certain, but no. These stick best' : undefined });
+    };
+    checkButton(go); wireField(go);
+    $$('[data-st]').forEach(b => b.onclick = () => { stake = +b.dataset.st; $$('[data-st]').forEach(c => c.setAttribute('aria-pressed', c === b)); $('#in').focus(); });
+  },
+
+  /* Fill the spoken order */
+  stall(x, el) {
+    const all = WORDS.filter(w => w.pl), hard = box(x.id) >= 2, others = shuffle(all.filter(w => w !== x.d)), n = hard ? 3 : 2;
+    const want = shuffle([x.d, ...others.slice(0, n - 1)]).map(w => ({ w, n: 1 + Math.floor(Math.random() * (hard ? 8 : 5)) }));
+    const shelf = shuffle([...want.map(o => o.w), ...others.slice(n - 1, 5)]).slice(0, 6), parts = want.map(o => count(o.w, o.n));
+    const list = parts.slice(0, -1).join(', ') + ' y ' + parts.at(-1), t = pick([`¿Me da ${list}, por favor?`, `Quiero ${list}, por favor.`, `Buenas tardes. Me da ${list}.`]);
+    const got = {}; const mute = !voice; let peek = mute;
+    el.innerHTML = `<h2>Fill the order</h2><p class="quiet">${mute ? 'No Spanish voice was found on this device, so read the order.' : 'Listen first. Reading the words is there if you need it, but it counts as practice, not progress.'}</p><div class="bubble"><p class="big" id="ord" ${mute ? '' : 'hidden'}>${t}</p><div class="row">${voice ? `<button class="pill" data-say="${t}">Hear it</button><button class="pill" data-say="${t}" data-slow="1">Slowly</button><button class="link" id="peek">Show the words</button>` : ''}</div></div>
+    <div class="produce">${shelf.map(w => `<div><button class="add" data-w="${w.id}" aria-label="Add ${box('p:' + w.id) < 2 ? w.es : enOne(w)}">${svg(PIC[w.id])}${box('p:' + w.id) < 2 ? w.es : '&nbsp;'}</button><span class="n" hidden></span><button class="less" data-l="${w.id}" hidden aria-label="Take one back">−</button></div>`).join('')}</div>`;
+    const draw = () => { shelf.forEach(w => { const d = $(`[data-w="${w.id}"]`).parentNode, k = got[w.id] || 0; $('.n', d).textContent = k; $('.n', d).hidden = !k; $('.less', d).hidden = !k; }); ready(Object.values(got).some(Boolean)); };
+    checkButton(() => {
+      const bad = shelf.filter(w => (got[w.id] || 0) !== (want.find(o => o.w === w)?.n || 0)), ok = !bad.length;
+      // Grade the target word only on its own line of the order
+      const mine = !bad.includes(x.d); grade(x.id, mine, ok && (!peek || mute));
+      bad.forEach(w => { const id = 'p:' + w.id; if (w !== x.d && S.items[id]) grade(id, false); });
+      result(x, { ok, graded: true, ans: t, en: 'They wanted ' + want.map(o => countEn(o.w, o.n)).join(' and ') + '.', why: ok ? '' : 'Your basket was off on: ' + bad.map(w => { const o = want.find(o => o.w === w); return `${w.es} (they wanted ${o ? o.n : 'none'}, you packed ${got[w.id] || 0})`; }).join('; ') + '.' });
+    }, 'Hand it over');
+    $$('[data-w]').forEach(b => b.onclick = () => { got[b.dataset.w] = Math.min(9, (got[b.dataset.w] || 0) + 1); draw(); });
+    $$('[data-l]').forEach(b => b.onclick = () => { got[b.dataset.l]--; draw(); });
+    if ($('#peek')) $('#peek').onclick = e => { peek = true; $('#ord').hidden = false; e.target.remove(); };
+    say(t);
+  },
+
+  /* Match rider and verb */
+  combi(x, el) {
+    const { v, i } = x.d, r = pick(RIDERS[i]), right = v.f[i], type = box(x.id) >= 2; let mine = '';
+    const table = `<div class="mini">${['yo', 'tú', 'él, ella, usted', 'nosotros', 'ustedes, ellos'].map((p, k) => `<span>${p}</span><b>${v.f[k]}</b>`).join('')}</div>`;
+    el.innerHTML = `<h2>${v.id}</h2><p class="quiet">${type ? 'Type' : 'Pick'} the form that fits this rider.</p><div class="combi"><p class="big" style="margin:0;opacity:1">${r.es} <span class="slot" id="slot">&nbsp;</span> ${v.c}.</p><p>${r.en} ${v.en[r.e]} ${v.enC}.</p></div>${type ? field('Verb form') : `<div class="tiles">${shuffle([right, ...shuffle(v.f.filter(f => f !== right)).slice(0, 3)]).map(f => `<button class="pill" data-f="${f}" aria-pressed="false">${f}</button>`).join('')}</div>`}`;
+    const go = () => { const j = type ? judge($('#in').value, [right]) : { ok: mine === right }; result(x, { ok: j.ok, tip: j.tip, ans: `${r.es} ${right} ${v.c}.`, en: `${r.en} ${v.en[r.e]} ${v.enC}.`, why: [v.why, PERSON_NOTE[i]].filter(Boolean).join(' '), extra: j.ok ? '' : table }); };
+    checkButton(go, 'Drive on');
+    if (type) wireField(go);
+    $$('[data-f]').forEach(b => b.onclick = () => { mine = b.dataset.f; $('#slot').textContent = mine; $$('[data-f]').forEach(c => c.setAttribute('aria-pressed', c === b)); ready(true); });
+  },
+
+  /* Spot the mistake */
+  gossip(x, el) {
+    const g = x.d, words = g.t.split(' '); let sel = null, fix = null;
+    el.innerHTML = `<h2>Is this message right?</h2><p class="quiet">Tap the wrong word, or say it's fine.</p><div class="bubble"><b>${g.who}</b><div class="msg">${words.map((w, i) => `<button data-i="${i}" aria-pressed="false">${w}</button>`).join('')}</div></div><p class="quiet">What they mean: ${g.en}.</p><div class="tiles"><button class="pill" id="fine" aria-pressed="false">It's fine</button></div><div id="fix"></div>`;
+    const good = g.bad ? g.t.replace(new RegExp(`(^| )${g.bad}(?= |$)`), `$1<b>${g.fix[0]}</b>`) : g.t;
+    checkButton(() => {
+      if (sel === 'fine') return done(!g.bad);
+      if (words[sel] !== g.bad) return done(false, g.bad ? `The trouble was <b>${g.bad}</b>, not ${words[sel]}.` : `Nothing was wrong with <b>${words[sel]}</b>.`);
+      if (fix === null) { // found it: now repair it
+        $$('.msg button,#fine').forEach(b => b.disabled = true); ready(false);
+        $('#fix').innerHTML = `<p><b>Good catch.</b> What should it be?</p><div class="tiles">${shuffle(g.fix).map(f => `<button class="pill" data-f="${f}" aria-pressed="false">${f}</button>`).join('')}</div>`;
+        $$('[data-f]').forEach(b => b.onclick = () => { fix = b.dataset.f; $$('[data-f]').forEach(c => c.setAttribute('aria-pressed', c === b)); ready(true); });
+        return;
+      }
+      done(fix === g.fix[0]);
+    });
+    const done = (ok, tip) => result(x, { ok, tip, ans: good, en: g.en + '.', why: g.why });
+    const mark = b => { $$('.msg button,#fine').forEach(c => c.setAttribute('aria-pressed', c === b)); ready(true); };
+    $$('.msg button').forEach(b => b.onclick = () => { sel = +b.dataset.i; mark(b); });
+    $('#fine').onclick = e => { sel = 'fine'; mark(e.currentTarget); };
+  },
+
+  /* Your turn to talk */
+  line(x, el) {
+    const l = x.d;
+    if (box(x.id) >= 2) { // strong enough to speak without tiles
+      el.innerHTML = `<p class="quiet">${l.scene}</p><h2>${l.goal}</h2><div class="bubble"><p>Say it out loud in Spanish now, before you look. Then be honest about how close you were.</p></div>`;
+      dock('<button class="main" id="rev">Show the answer</button>');
+      $('#rev').onclick = () => {
+        say(norm(l.show));
+        dock(`<p class="ans">${l.show}</p><p>${l.why}</p><div class="row">${hear(l.show)}<button class="pill" id="y">I said that</button><button class="pill" id="n">I missed something</button></div>`);
+        $('#y').onclick = () => result(x, { ok: true, ans: l.show }); $('#n').onclick = () => result(x, { ok: false, ans: l.show, why: l.why, head: 'It comes back shortly' });
+      };
+      return;
+    }
+    const tiles = shuffle([...l.ok[0].split(' '), ...l.x]), chosen = [];
+    el.innerHTML = `<p class="quiet">${l.scene}</p><h2>${l.goal}</h2><p class="quiet">Say it aloud first, then build it. Not every tile is needed.</p><div class="tiles tray" id="tray" aria-label="Your sentence"></div><div class="tiles" id="bank">${tiles.map((t, i) => `<button class="pill" data-t="${i}">${t}</button>`).join('')}</div>`;
+    const draw = () => { $('#tray').innerHTML = chosen.map((i, k) => `<button class="pill" data-k="${k}" aria-label="Remove ${tiles[i]}">${tiles[i]}</button>`).join(''); $$('[data-t]').forEach(b => { const on = chosen.includes(+b.dataset.t); b.classList.toggle('gone', on); b.disabled = on; }); $$('[data-k]').forEach(b => b.onclick = () => { chosen.splice(+b.dataset.k, 1); draw(); }); ready(chosen.length); };
+    checkButton(() => { const t = chosen.map(i => tiles[i]).join(' '), ok = l.ok.includes(t); result(x, { ok, tip: ok ? '' : `You said: ${t}`, ans: l.show, why: l.why }); });
+    $$('[data-t]').forEach(b => b.onclick = () => { chosen.push(+b.dataset.t); draw(); });
+  }
+};
+
+document.addEventListener('click', e => { const b = e.target.closest('[data-say]'); if (b) say(b.dataset.say, b.dataset.slow); });
+
+/* ---------- The story ---------- */
+// Remembered after a wait of a day or more
+const held = () => Object.values(S.items).filter(x => x.b >= 3).length;
+const rankAt = n => RANKS.reduce((a, r, i) => n >= r[1] ? i : a, 0), stageAt = n => n >= 60 ? 3 : n >= 30 ? 2 : n >= 10 ? 1 : 0;
+const clockText = m => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+const me = s => s.replaceAll('@', S.story.name);
+// Story words turn Spanish as you learn them: first tappable, then with no help at all
+const story = t => me(t).replace(/\{(\w+)\|([^}]+)\}/g, (_, id, en) => { const b = box('w:' + id), es = byId['w:' + id].d.es; return b >= 4 ? `<b lang="es">${es}</b>` : b >= 2 ? `<button class="gl" data-gl="${en}" lang="es">${es}</button>` : en; });
+const spanish = t => t.split(' ').map(w => { const k = norm(w); return GLOSS[k] ? `<button class="gl" data-gl="${GLOSS[k].replace(/"/g, '&quot;')}">${w}</button>` : w; }).join(' ');
+
+function askName() {
+  app.innerHTML = `<div class="stage">${ART.scene('plaza', 'day')}</div><div class="wrap vn"><h2>What should people call you?</h2><p class="quiet">First name is enough. It stays on this device.</p><label class="sr" for="nm">Your name</label><input id="nm" maxlength="14" autocomplete="given-name" style="margin:12px 0"></div><div class="dock"><div class="wrap" id="dock"></div></div>`;
+  const go = () => { S.story.name = cleanName($('#nm').value); if (!S.story.name) return; save(); play(0); };
+  checkButton(go, 'Begin'); $('#nm').oninput = e => ready(cleanName(e.target.value)); $('#nm').onkeydown = e => { if (e.key === 'Enter') go(); }; $('#nm').focus();
+}
+
+function play(at, replay = false) {
+  const sc = SCENES[at]; R = null;
+  const flags = { ...S.story.flags };
+  let clock = replay ? 0 : S.story.clock, q = [...sc.beats], slips = 0, hints = 0, hearts = sc.boss || 0, cur = null, mood = null, lines = [], judged = false;
+  const time = () => sc.bg === 'noche' ? 'night' : at > 3 ? 'late' : 'day';
+  app.innerHTML = `<div class="stage" id="stage"></div><div class="wrap vn"><div class="top"><button class="link" id="quit">Leave</button><b>${sc.es}</b><span class="pesos" id="hud"></span></div><div id="q"></div></div><div class="dock"><div class="wrap" id="dock"></div></div>`;
+  $('#quit').onclick = home; window.scrollTo(0, 0);
+  const hud = () => { $('#hud').innerHTML = sc.boss ? `<span role="img" aria-label="Patience ${hearts} of ${sc.boss}">${[...Array(sc.boss)].map((_, i) => `<i class="heart ${i < hearts ? '' : 'out'}"></i>`).join('')}</span>` : replay ? '' : clockText(clock); };
+  const paint = () => { $('#stage').innerHTML = ART.scene(sc.bg, time(), cur, mood); };
+  const oops = (topic, cost = 5) => { slips++; slip(topic); if (sc.boss && !judged) hearts--; clock += cost; hud(); };
+  const on = (label = 'Continue') => { dock(`<button class="main" id="nxt">${label}</button>`); $('#nxt').onclick = step; $('#nxt').focus({ preventScroll: true }); };
+  const box_ = html => { $('#q').innerHTML = html; $('#q').className = ''; void $('#q').offsetWidth; $('#q').className = 'pop'; };
+  const said = b => `<p class="name">${CAST[b.c].name}</p><p class="line" lang="es">${spanish(b.s)}</p>`;
+  const wire = b => {
+    const m = $('#mean'); if (m) m.onclick = () => { hints++; m.outerHTML = `<p class="quiet">${b.e}</p>`; };
+    const h = $('#hr'); if (h) h.onclick = () => say(b.s, false, CAST[b.c]?.pitch);
+  };
+  const tools = b => `<p class="gloss" role="status"></p><div class="row">${voice ? '<button class="pill" id="hr">Hear it</button>' : ''}<button class="link" id="mean">What does it mean?</button></div>`;
+  const last = () => lines.length ? `<div class="recall">${said(lines.at(-1))}<p class="gloss" role="status"></p></div>` : '';
+
+  function step() {
+    if (sc.boss && hearts <= 0) return lost();
+    const b = q.shift(); if (!b) return won();
+    if (b.late) { if (replay ? flags.late : clock > CHAPTER.bus) { flags.late = true; q = [...b.late, ...q]; } return step(); }
+    if (b.when && !flags[b.when] || b.unless && flags[b.unless]) return step();
+    if (b.past !== undefined && b.past !== (clock + 8 > CHAPTER.bus)) return step();
+    if (b.ring) return ring(b);
+    if (b.weak) { const w = shuffle(PROBES).sort((x, y) => (S.slips[y.topic] || 0) - (S.slips[x.topic] || 0)).slice(0, b.weak); q = [...w.map(x => ({ probe: x })), ...q]; return step(); }
+    if (b.n) { lines = []; box_(`<p class="tell">${story(b.n)}</p><p class="gloss" role="status"></p>`); return on(); }
+    if (b.p) { box_(`<div class="tip">${ART.chispa(stageAt(held()))}<p>${b.p}</p></div>`); return on(); }
+    if (b.c) { cur = b.c; mood = b.m; paint(); lines.push(b); box_(said(b) + tools(b)); wire(b); say(b.s, false, CAST[b.c].pitch); return on(); }
+    if (b.note) { box_(`<div class="paper" lang="es">${b.note.join('<br>')}</div><div class="row">${hear(b.say)}</div>`); return on(); }
+    if (b.probe) return probe(b.probe);
+    if (b.ask) return ask(b);
+    if (b.route) return route(b);
+    return make(b, 0);
+  }
+
+  // The player rings the cracked bell
+  function ring(b) {
+    cur = null; judged = true; paint(); // the verdict is in: no more patience to lose
+    box_(`<p class="tell">${story(b.ring)}</p>${ART.bell}`); dock('<button class="main" id="nxt">Ring the bell</button>');
+    $('#nxt').onclick = () => { $('.bell').classList.add('swing'); clonk(); $('.tell').textContent = b.after; on(); };
+  }
+
+  function ask(b) {
+    const opts = shuffle(b.opts);
+    box_(`${last()}<h2 class="goal">${b.ask}</h2><div class="opts">${opts.map((o, i) => `<button data-o="${i}"><span ${b.plain ? '' : 'lang="es"'}>${o.s}</span>${o.e ? `<small>${o.e}</small>` : ''}</button>`).join('')}</div>`); dock(''); $('.dock').hidden = true;
+    $$('[data-o]').forEach(x => x.onclick = () => {
+      $('.dock').hidden = false; const o = opts[+x.dataset.o];
+      if (!b.plain) { say(o.s); }
+      if (o.set) flags[o.set] = true;
+      if (!o.ok) oops(b.topic, o.cost ?? 5); else slip(b.topic, -.5);
+      if (b.id) grade(b.id, !!o.ok);
+      q = [...(o.r || []), ...(b.loop && !o.ok ? [{ ...b, opts: b.opts.filter(y => y !== o) }] : []), ...q]; step();
+    });
+  }
+
+  function make(b, tries) {
+    const oks = b.ok.map(me), show = me(b.show), goal = me(b.build || b.type), after = (ok, tip) => {
+      if (tries === 0 && b.id) grade(b.id, ok);
+      if (ok) { if (!tries) slip(b.topic, -.5); S.pesos += tries ? 2 : 5; } else oops(b.topic);
+      $$('#q button,#q input').forEach(x => x.disabled = true); say(show);
+      const again = !ok && tries === 0;
+      if (again) { dock(`<h3>${cur ? CAST[cur].name + ' looks confused' : 'Not quite'}</h3>${tip ? `<p>You said: ${tip}</p>` : ''}<p>${b.why}</p><button class="main" id="nxt">Say it again</button>`, 'bad'); try { speechSynthesis.cancel(); } catch {} }
+      else dock(`<h3>${ok ? 'Said like you live here' : 'Here is how to say it'}</h3>${ok && tip ? `<p>${tip}</p>` : ''}<p class="ans" lang="es">${show}</p><p>${b.why}</p><div class="row" style="margin-bottom:10px">${hear(show)}<span class="quiet">Say it out loud once.</span></div><button class="main" id="nxt">Continue</button>`, ok ? 'good' : 'bad');
+      $('#nxt').onclick = again ? () => (sc.boss && hearts <= 0) ? lost() : make(b, 1) : step; $('#nxt').focus({ preventScroll: true });
+    };
+    if (b.type) { box_(`${last()}<h2 class="goal">${goal}</h2><div style="margin-top:12px">${field('Your line in Spanish')}</div>`); const go = () => { const v = $('#in').value, j = judge(v, oks); after(j.ok, j.ok ? j.tip : v.replace(/[<>&]/g, '')); }; checkButton(go, 'Say it'); wireField(go); return; }
+    // Keep a two-word name on one tile
+    const first = oks[0].replace(S.story.name, S.story.name.replaceAll(' ', '\u00a0')).split(' ').map(t => t.replaceAll('\u00a0', ' ')), tiles = shuffle([...first, ...(tries ? [] : b.x)]), got = [];
+    box_(`${last()}<h2 class="goal">${goal}</h2><div class="tiles tray" id="tray"></div><div class="tiles">${tiles.map((t, i) => `<button class="pill" data-t="${i}" lang="es">${t === 'toño' ? 'Toño' : t}</button>`).join('')}</div>`);
+    const draw = () => { $('#tray').innerHTML = got.map((i, k) => `<button class="pill" data-k="${k}" aria-label="Remove ${tiles[i]}">${tiles[i] === 'toño' ? 'Toño' : tiles[i]}</button>`).join(''); $$('[data-t]').forEach(x => { const u = got.includes(+x.dataset.t); x.classList.toggle('gone', u); x.disabled = u; }); $$('[data-k]').forEach(x => x.onclick = () => { got.splice(+x.dataset.k, 1); draw(); }); ready(got.length); };
+    checkButton(() => { const t = got.map(i => tiles[i]).join(' '); after(oks.includes(t), oks.includes(t) ? '' : t); }, 'Say it');
+    $$('[data-t]').forEach(x => x.onclick = () => { got.push(+x.dataset.t); draw(); });
+  }
+
+  function probe(b) {
+    const o = shuffle(b.o); cur = 'chela'; mood = 'cross'; paint();
+    box_(`<p class="name">Doña Chela raises an eyebrow</p><h2 class="goal">${b.q}</h2><div class="opts">${o.map((t, i) => `<button data-o="${i}"><span lang="es">${t}</span></button>`).join('')}</div><p class="quiet">${(S.slips[b.topic] || 0) >= 1 ? `She has noticed you trip on ${SLIPS[b.topic]}.` : `She is testing you on ${SLIPS[b.topic]}.`}</p>`); dock(''); $('.dock').hidden = true;
+    $$('[data-o]').forEach(x => x.onclick = () => { $('.dock').hidden = false; const ok = o[+x.dataset.o] === b.o[0]; $$('[data-o]').forEach(y => y.disabled = true); if (ok) slip(b.topic, -1); else oops(b.topic); mood = ok ? 'calm' : 'cross'; paint(); dock(`<h3>${ok ? 'She nods' : 'The crowd winces'}</h3><p class="ans" lang="es">${b.o[0]}</p><p>${b.why}</p><button class="main" id="nxt">Continue</button>`, ok ? 'good' : 'bad'); $('#nxt').onclick = step; $('#nxt').focus({ preventScroll: true }); });
+  }
+
+  // A walk on a small street grid. d: 0 up, 1 right, 2 down, 3 left
+  function route(b) {
+    let x = 2, y = 3, d = 0, i = 0, wrong = 0; const trail = [[x, y]], D = [[0, -1], [1, 0], [0, 1], [-1, 0]], want = [...b.seq, b.side];
+    const P = v => 34 + v * 52;
+    const map = () => { let s = '<rect width="276" height="224" fill="var(--soft)"/>'; for (let a = 0; a < 5; a++) s += `<path d="M${P(a)} 0V224M0 ${P(a)}H276" stroke="var(--bg)" stroke-width="15"/>`; s += `<path d="M${trail.map(t => P(t[0]) + ' ' + P(t[1])).join('L')}" fill="none" stroke="#ffb81c" stroke-width="6" stroke-linejoin="round"/>`; if (i >= b.seq.length) { const n = D[(d + 1) % 4]; for (const k of [1, -1]) s += `<path d="M${P(x) + n[0] * 24 * k - 11} ${P(y) + n[1] * 24 * k + 9}v-12l11-10 11 10v12z" fill="#1f6fb2"/>`; } return s + `<path d="M0-13l10 21-10-5-10 5z" transform="translate(${P(x)} ${P(y)}) rotate(${d * 90})" fill="#d4006f"/>`; };
+    $('#stage').classList.add('low');
+    const draw = () => {
+      const end = i >= b.seq.length;
+      box_(`<p class="line" lang="es">${spanish(lines.at(-1)?.s || SCENES[at].beats[0].s)}</p><p class="gloss" role="status"></p><svg class="map" viewBox="0 0 276 224" role="img" aria-label="Street map. You are the pink arrow.">${map()}</svg><p class="quiet">${end ? 'Two houses. Which side is his on, the way you are facing?' : i ? 'Next corner. Which way?' : 'You are the pink arrow. Which way first?'}</p><div class="dirs">${end ? '' : '<button class="pill" data-d="l">Left</button><button class="pill" data-d="s">Straight on</button><button class="pill" data-d="r">Right</button>'}${end ? '<button class="pill" data-d="l">Left side</button><button class="pill" data-d="r">Right side</button>' : ''}</div><p id="oopsy" role="status"></p>`);
+      dock(''); $('.dock').hidden = true;
+      $$('[data-d]').forEach(e => e.onclick = () => {
+        const g = e.dataset.d;
+        if (g !== want[i]) { wrong++; oops(b.topic, 10); $('#oopsy').innerHTML = end ? 'A startled neighbor. <b>A la derecha</b> is on the right.' : want[i] === 's' ? 'Dead end, with chickens. <b>Derecho</b> is straight on. Only <b>a la derecha</b> means right.' : 'You overshoot and double back. You have done the two blocks, so now it is <b>a la izquierda</b>, left.'; return; }
+        if (!end) { if (g === 'l') d = (d + 3) % 4; if (g === 'r') d = (d + 1) % 4; x += D[d][0]; y += D[d][1]; trail.push([x, y]); }
+        i++; if (i < want.length) return draw();
+        $('.dock').hidden = false; $('#stage').classList.remove('low'); grade(b.id, !wrong); step();
+      });
+    };
+    draw();
+  }
+
+  function lost() {
+    cur = 'chela'; mood = 'cross'; paint(); $('.dock').hidden = false;
+    box_(`<p class="name">Doña Chela</p><p class="line" lang="es">Otra vez. Más despacio.</p><p>Again. More slowly.</p><p class="quiet" style="margin-top:10px">The crowd gives you a second chance. Your slips are remembered, so expect the same weak spots.</p>`);
+    dock('<button class="main" id="nxt">Try again</button>'); $('#nxt').onclick = () => { save(); play(at, replay); };
+  }
+
+  function won() {
+    const gold = !slips && !hints, isLast = at === SCENES.length - 1, now = Date.now(), T = S.story;
+    const met = sc.words.filter(w => !S.items['w:' + w]); met.forEach(w => S.items['w:' + w] = { b: 0, due: now });
+    if (gold) T.gold[sc.id] = true;
+    if (!replay) { T.at = at + 1; T.flags = flags; T.clock = Math.max(clock, CHAPTER.start) + 8; if (isLast) T.done = true; }
+    S.pesos += gold ? 30 : 15; save(); window.scrollTo(0, 0);
+    const past = [];
+    if (isLast) { past.push(flags.accused ? 'You accused a man with a fever. He dined out on it all night.' : 'You understood that Toño was sick, not bad.'); past.push(flags.late ? 'You missed the five o\'clock camión and chased it in a combi.' : 'You caught the five o\'clock camión.'); past.push(flags.harsh ? 'You were hard on Diego before you were kind.' : 'You stood by Diego.'); const sus = { sus_beto: 'You suspected Don Beto. His only crime was the word ahorita.', sus_tono: 'You suspected Toño, who was in bed with a fever.', sus_diego: 'You suspected Diego from the start. Good eye.', sus_chela: 'You suspected Doña Chela. Best never to mention it.' }; for (const k in sus) if (flags[k]) past.push(sus[k]); if (flags.waited) past.push('You waited for Don Beto. Twenty minutes. Ahorita.'); if (flags.rude) past.push('You called Doña Chela tú too soon. By the end, she asked you to.'); }
+    $('.dock').hidden = false; cur = null; paint(); $('#hud').textContent = '';
+    box_(`<h2>${isLast ? 'End of chapter 1' : sc.en}</h2><p>${gold ? 'No slips and no English. This scene is now gold in your journal.' : `${slips ? slips + (slips === 1 ? ' slip' : ' slips') : 'No slips'}${hints ? `, ${hints} ${hints === 1 ? 'line' : 'lines'} read in English` : ''}. Replay it clean for a gold border.`}</p>${past.length ? `<ul class="past">${past.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}<h3 style="margin-top:16px">Words to keep</h3>${sc.words.map(w => byId['w:' + w].d).map(w => `<p class="kept"><b lang="es">${w.es}</b> ${w.en}</p>`).join('')}<p class="quiet">They'll come up in practice, and turn Spanish in the story once you remember them.</p>`);
+    dock(`<button class="main" id="nxt">${isLast || replay ? 'Back to the town' : 'Next: ' + SCENES[at + 1].en}</button>${isLast || replay ? '' : '<button class="link" id="hm" style="width:100%">Stop here</button>'}`);
+    $('#nxt').onclick = isLast || replay ? home : () => play(at + 1); if ($('#hm')) $('#hm').onclick = home;
+  }
+  hud(); paint(); step();
+}
+document.addEventListener('click', e => { const g = e.target.closest('[data-gl]'); if (!g) return; const box = g.closest('.recall,.vn'), out = box && $('.gloss', box); if (out) out.innerHTML = `<b>${g.textContent.replace(/[¿?¡!.,…:]/g, '')}</b> ${g.dataset.gl}`; });
+
+/* ---------- Start, keep state across updates, work offline ---------- */
+const boot = d => { if (d && d.S) S = clean(d.S); if (d && d.R && Array.isArray(d.R.q) && d.R.q.every(i => byId[i])) { R = d.R; next(); } else home(); };
+const hot = window.claude?.hot;
+try { hot?.snapshot?.(() => ({ S, R })); } catch {}
+if (hot?.ready) hot.ready(boot); else boot(hot?.data);
+if ('serviceWorker' in navigator && window.isSecureContext && !window.claude) navigator.serviceWorker.register('sw.js').catch(() => {});
+}

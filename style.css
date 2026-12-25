@@ -1,0 +1,110 @@
+/* Plain color values only, so older phone browsers show every background */
+:root{color-scheme:light;--mango:#ffb81c;--rosa:#c70068;--bg:#ffffff;--ink:#2b0a1f;--soft:#fbe3ef;--line:#d490b4;--ok:#005e55;--okbg:#d8f3ee;--no:#97120a;--nobg:#ffe1db;--quiet:#5e344b;--name:#a80058}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--rosa:#b8005f;--bg:#2b0a1f;--ink:#ffffff;--soft:#481433;--line:#a05583;--ok:#8ff0e0;--okbg:#0a403a;--no:#ffc9c0;--nobg:#58140d;--quiet:#f0cfe0;--name:#ffb0d6}}
+:root[data-theme=dark]{color-scheme:dark;--rosa:#b8005f;--bg:#2b0a1f;--ink:#ffffff;--soft:#481433;--line:#a05583;--ok:#8ff0e0;--okbg:#0a403a;--no:#ffc9c0;--nobg:#58140d;--quiet:#f0cfe0;--name:#ffb0d6}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:"Lilita One",Figtree,system-ui,sans-serif;font-weight:400;line-height:1.08;margin:0}
+p{margin:0}button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;min-height:44px;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--mango);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.wrap{max-width:640px;margin:0 auto;padding:0 18px}
+.quiet{color:var(--quiet);font-size:15px}
+.main{display:block;width:100%;background:var(--rosa);color:#fff;border-radius:14px;padding:14px 18px;font-weight:800;font-size:18px}
+.main:disabled{background:var(--soft);color:var(--quiet);cursor:default}
+.link{text-decoration:underline;text-underline-offset:3px;font-weight:600;padding:0 4px}
+
+/* home */
+.hero{background:var(--rosa);color:#fff}
+.awning{display:block;width:100%;height:74px}
+.hero h1{font-size:clamp(40px,12vw,58px)}
+.hero .wrap{padding-top:16px;padding-bottom:0}
+.hero p{max-width:34ch;margin:6px 0 16px}
+.hero .main{background:var(--mango);color:#2b0a1f}
+.stall{display:grid;grid-template-columns:repeat(6,1fr);gap:2px 6px;margin-top:18px}
+.stall svg{width:100%;height:auto;max-height:70px;display:block}
+.counter{height:16px;background:var(--mango)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:14px 24px;padding:18px 0}
+.stats b{font:400 26px/1 "Lilita One",sans-serif;display:block}
+.stats span{font-size:14px;color:var(--quiet)}
+section{padding:14px 0}section h2{font-size:25px;margin-bottom:10px}
+.units{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.units button{background:var(--soft);border-radius:12px;padding:10px;text-align:left;font-weight:800;line-height:1.2;font-size:16px}
+.units button[aria-pressed=true]{background:var(--rosa);color:#fff}
+.units i{display:block;height:5px;border-radius:3px;background:var(--line);margin-top:9px;overflow:hidden}
+.units i u{display:block;height:100%;background:var(--mango)}
+.games button{display:grid;grid-template-columns:58px 1fr;gap:14px;align-items:center;width:100%;text-align:left;padding:12px 0;border-bottom:1px solid var(--line)}
+.games svg{width:58px;height:58px;display:block}
+.games b{font:400 21px/1.1 "Lilita One",sans-serif;display:block}
+details{border-bottom:1px solid var(--line)}summary{padding:13px 0;font-weight:800;cursor:pointer}
+details p{padding-bottom:14px}
+textarea,input{width:100%;font-size:18px;padding:12px 14px;border:2px solid var(--line);border-radius:12px;background:var(--bg)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+
+/* round */
+.top{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:10px 0}
+.road{height:26px;position:relative;border-bottom:4px dotted var(--line)}
+.road svg{position:absolute;bottom:-4px;width:44px;height:27px;transform:translateX(-50%);transition:left .5s}
+.pesos{font:400 20px/1 "Lilita One",sans-serif}
+.play{padding-bottom:230px}
+.play h2{font-size:26px;margin:10px 0 4px}
+.bubble{background:var(--soft);border-radius:18px 18px 18px 4px;padding:14px 16px;margin:14px 0}
+.bubble .big{font-size:24px}
+.pill{border:2px solid var(--line);border-radius:12px;padding:8px 14px;font-weight:600;background:var(--bg)}
+.pill[aria-pressed=true]{border-color:var(--rosa);background:var(--rosa);color:#fff}
+.pill.gone{visibility:hidden}
+.tiles{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.tray{min-height:62px;border-bottom:3px solid var(--line);padding-bottom:8px}
+.produce{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+.produce>div{position:relative;background:var(--soft);border-radius:14px;text-align:center}
+.produce .add{width:100%;padding:8px 4px 6px;font-weight:600;font-size:15px;border-radius:14px}
+.produce svg{width:62px;height:62px;display:block;margin:0 auto 2px}
+.produce .n{position:absolute;top:6px;right:8px;background:var(--rosa);color:#fff;border-radius:20px;min-width:28px;line-height:28px;font-weight:800;pointer-events:none}
+.produce .less{position:absolute;top:0;left:0;width:44px;font-size:28px;font-weight:800;line-height:1}
+.combi{background:var(--rosa);color:#fff;border-radius:16px;padding:16px;margin:14px 0}
+.combi .big{font-size:25px;line-height:1.25}
+.combi .slot{display:inline-block;min-width:92px;border-bottom:4px solid var(--mango);text-align:center}
+.combi p{opacity:.95;margin-top:6px}
+.msg button{padding:4px 5px;border-radius:8px;font-size:22px;font-weight:600;min-height:44px}
+.msg button[aria-pressed=true]{background:var(--mango);color:#2b0a1f}
+.stakes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
+.stakes .pill{padding:8px;line-height:1.2;font-size:15px}
+.stakes b{display:block;font-size:18px}
+.keys{display:flex;gap:6px;margin:10px 0}.keys button{flex:1;background:var(--soft);border-radius:9px;font-size:19px;font-weight:600}
+.dock{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);padding:12px 0 18px;max-height:62vh;overflow:auto}
+.dock.good{background:var(--okbg);border-color:transparent}.dock.bad{background:var(--nobg);border-color:transparent}
+.dock h3{font-size:22px;margin-bottom:4px}.good h3{color:var(--ok)}.bad h3{color:var(--no)}
+.dock p{margin-bottom:8px}.dock .ans{font-weight:800;font-size:19px}
+.mini{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:0 10px;font-size:15px;margin-bottom:10px}.mini b{font-weight:800}
+.card{text-align:center;padding:18px 0}.card svg{width:120px;height:120px}.card .big{font-size:40px;margin:8px 0}
+.miss{border-bottom:1px solid var(--line);padding:12px 0}
+@media(max-width:360px){.units button{font-size:14px;padding:8px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* story */
+.stage{height:clamp(190px,34vh,320px);overflow:hidden;background:#d4006f}.stage>svg:first-child{width:100%;height:100%;display:block}
+.stage.tall{height:clamp(240px,42vh,400px);position:relative}.stage.tall .awning{position:absolute;inset:0 0 auto;height:52px}
+.hero .wrap{padding-top:14px;padding-bottom:18px}.second{display:block;width:100%;margin-top:8px;border:2px solid #ffffff99;border-radius:14px;padding:10px;font-weight:800}
+.who{display:flex;gap:16px;align-items:center;padding:20px 0 8px}.who h2{font-size:28px}.who i{display:block;height:8px;border-radius:4px;background:var(--line);margin:8px 0 4px;overflow:hidden}.who u{display:block;height:100%;background:var(--rosa)}
+.journal{display:flex;gap:10px;overflow-x:auto;padding:4px 4px 10px;margin:0 -4px}.journal button{flex:0 0 116px;font-weight:600;font-size:15px;text-align:left;line-height:1.2}
+.journal span{display:block;height:76px;border-radius:10px;overflow:hidden;background:var(--soft);border:3px solid var(--line);margin-bottom:5px}.journal svg{width:100%;height:100%;display:block}.journal .gold span{border-color:#ffb81c;box-shadow:0 0 0 2px #ffb81c}.journal button:disabled{color:var(--quiet);cursor:default}
+.vn{padding-bottom:250px}.vn .goal{font-size:23px;margin:14px 0 6px}
+.name{font-weight:800;color:var(--name)}.line{font-size:25px;font-weight:600;line-height:1.5}
+.gl{min-height:0;padding:0;font-weight:inherit;border-bottom:2px dotted var(--line);line-height:1.3}.gloss{min-height:26px;color:var(--quiet);margin:4px 0 8px}
+.tell{font-size:20px;line-height:1.5;padding-top:6px}
+.tip{display:flex;gap:14px;align-items:center;background:var(--soft);border-radius:16px;padding:12px;font-size:18px}
+.recall .line{font-size:19px}.recall .gloss{margin:0}
+.opts{display:grid;gap:10px;margin:14px 0}.opts button{text-align:left;border:2px solid var(--line);border-radius:14px;padding:11px 15px;font-weight:600;font-size:19px;line-height:1.3}.opts small{display:block;font-weight:400;font-size:15px;color:var(--quiet)}
+.paper{background:#fffbe6;color:#22306b;font:400 26px/1.45 "Comic Sans MS","Chalkboard SE","Segoe Print",cursive;padding:18px 22px;transform:rotate(-1.5deg);margin:12px 6px 18px;box-shadow:3px 4px 0 var(--line)}
+.map{display:block;width:100%;height:auto;aspect-ratio:276/224;max-width:330px;border-radius:12px;margin:6px 0}.dirs{display:flex;gap:8px;margin:12px 0}.dirs .pill{flex:1;padding:8px}
+.heart{display:inline-block;width:17px;height:17px;border-radius:50%;background:#ff7a14;box-shadow:inset 0 0 0 4px #ffb81c;margin-left:5px}.heart.out{background:none;box-shadow:inset 0 0 0 2px var(--line)}
+.past{padding-left:20px;margin:12px 0}.kept{padding:7px 0;border-bottom:1px solid var(--line)}.kept b{margin-right:8px}
+.pop{animation:pop .18s ease-out}@keyframes pop{from{opacity:.3}}.dock[hidden]{display:none}
+.stage.low{height:96px}
+.vn>h2{padding-top:18px}.tip p,.tell,.line{color:var(--ink)}
+/* Safari stretches drawings that have no fixed size, so every one gets both dimensions */
+.chispa{flex:none;width:104px;height:101px}.tip .chispa{width:88px;height:85px}.who>div,.tip>p{flex:1 1 0}
+.games button{display:flex}.games svg{flex:none}.games span{flex:1 1 0}
+.bell{display:block;width:150px;height:150px;margin:18px auto;transform-origin:50% 0}.bell.swing{animation:swing 1.5s ease-in-out}@keyframes swing{0%,100%{transform:rotate(0)}15%{transform:rotate(24deg)}40%{transform:rotate(-22deg)}65%{transform:rotate(13deg)}85%{transform:rotate(-6deg)}}
+.vn-note{border-bottom:1px solid var(--line);padding:9px 0}.vn-note p{padding:0}.note-es{font-weight:800;font-size:18px}
