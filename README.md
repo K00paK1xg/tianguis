@@ -21,13 +21,22 @@ Chapter 1, *La campana*: a village bell disappears on fiesta day, and you find i
 | `art.js` | The characters and places, drawn in code |
 | `app.js` | The story engine, five practice games, answer checking and review schedule |
 | `style.css` | Colors and layout |
+| `fonts/` | One typeface per character, bundled so the app works offline (licenses in `LICENSES.txt`) |
 | `sw.js` | Offline support. Raise the number in `CACHE` after any change. |
 
 Keep existing `id` values in `content.js`, because saved progress is attached to them.
 
+## Secret scenes
+
+Four scenes sit outside the main story. Each opens in a different way: finishing the chapter, being kind to everyone, offending at least two people, or looking at every object. They are in `SECRETS` in `story.js`.
+
 ## How the review schedule works
 
 A correct answer moves an item up only if it was due. Waits grow from 10 minutes to 1, 3, 7, 16 and 35 days. A miss halves the item's level and brings it back in the same round. New items slow down once 6 reviews are waiting and stop at 14, so reviews never pile up. "Recalled after a day+" on the home screen counts only answers given after a wait of at least a day.
+
+## Learn first, then prove it
+
+The first time through a scene, English help is on: short lessons before each new idea, English under the dialogue and meanings on the word tiles. Replays start with it off, and a clean replay earns the gold border. In practice, new words, sentences and verbs are shown before they are asked.
 
 ## Rank
 

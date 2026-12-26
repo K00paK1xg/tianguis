@@ -33,6 +33,11 @@ const WORDS = [
   { u:0, id:'campana', es:'la campana', en:'the bell', ex:'La campana está rota.', exEn:'The bell is broken.' },
   { u:0, id:'plaza', es:'la plaza', en:'the town square', alt:['el zócalo'], ex:'Vamos a la plaza.', exEn:"Let's go to the square.", note:'The main square of many Mexican cities is called el zócalo.' },
 
+  { u:1, id:'rico', es:'rico', en:"delicious", ex:"¡Está muy rico!", exEn:"It's delicious!", note:"With es it can mean rich, as in money. For food in front of you, say está rico." },
+  { u:1, id:'poquito', es:'un poquito', en:"a tiny bit", ex:"Hablo un poquito de español.", exEn:"I speak a tiny bit of Spanish.", note:"Poco with a softer ending. Mexicans use -ito and -ita to make almost anything smaller or kinder." },
+  { u:1, id:'culpa', es:'la culpa', en:"the blame, the fault", ex:"Tengo la culpa.", exEn:"It's my fault.", note:"You have blame in Spanish: tener la culpa." },
+  { u:1, id:'nadie', es:'nadie', en:"nobody", ex:"Nadie me preguntó.", exEn:"Nobody asked me." },
+  { u:1, id:'plato', es:'el plato', en:"the plate", ex:"El plato está roto.", exEn:"The plate is broken." },
   { u:1, id:'nota', es:'la nota', en:'the note', alt:['el recado'], ex:'La nota es de Diego.', exEn:'The note is from Diego.' },
   { u:1, id:'roto', es:'roto', en:'broken', alt:['quebrado','quebrada','rota','rotos','rotas','descompuesto','descompuesta'], ex:'Mi celular está roto.', exEn:'My phone is broken.', note:'Cracked or snapped things are roto. A machine that stopped working is descompuesto.' },
   { u:1, id:'mama', es:'la mamá', en:'the mom', alt:['la madre','la mami'], ex:'Mi mamá trabaja mucho.', exEn:'My mom works a lot.', note:'Say mamá rather than madre in everyday talk. Madre turns up in a lot of Mexican swearing.' },
@@ -54,6 +59,9 @@ const WORDS = [
   { u:1, id:'cumple', es:'el cumpleaños', en:'the birthday', alt:['el cumple'], ex:'Hoy es mi cumpleaños.', exEn:"Today is my birthday.", note:'Singular, even though it ends in s.' },
 
   { u:2, id:'camion', es:'el camión', en:'the city bus', alt:['el autobús','el bus'], ex:'El camión pasa a las ocho.', exEn:'The bus comes at eight.', note:'In most of the Spanish-speaking world camión is a truck. In Mexico it is also the bus.' },
+  { u:2, id:'corbata', es:'la corbata', en:"the tie (necktie)", ex:"La corbata es roja.", exEn:"The tie is red." },
+  { u:2, id:'morado', es:'morado', en:"purple", alt:["morada","morados","moradas"], ex:"Mi coche es morado.", exEn:"My car is purple.", note:"It changes to match: una corbata morada." },
+  { u:2, id:'paloma', es:'la paloma', en:"the pigeon", ex:"Hay una paloma en la torre.", exEn:"There is a pigeon in the tower." },
   { u:2, id:'coche', es:'el coche', en:'the car', alt:['el carro','el auto'], ex:'Mi coche es viejo.', exEn:'My car is old.', note:'Coche is usual in Mexico City and the center, carro in much of the rest of the country. Both are understood everywhere.' },
   { u:2, id:'esquina', es:'la esquina', en:'the (street) corner', ex:'Está en la esquina.', exEn:"It's on the corner." },
   { u:2, id:'calle', es:'la calle', en:'the street', ex:'Vivo en esta calle.', exEn:'I live on this street.' },
@@ -75,18 +83,18 @@ const WORDS = [
 
 // f: yo, tú, él/ella/usted, nosotros, ellos/ustedes.  en: [I, you/we/they, he/she]
 const VERBS = [
-  { u:0, id:'querer', f:['quiero','quieres','quiere','queremos','quieren'], c:'unos tacos', en:['want','want','wants'], enC:'some tacos', why:'Querer turns e into ie in every form except nosotros.' },
-  { u:0, id:'necesitar', f:['necesito','necesitas','necesita','necesitamos','necesitan'], c:'una bolsa', en:['need','need','needs'], enC:'a bag', why:'A regular -ar verb: -o, -as, -a, -amos, -an.' },
-  { u:0, id:'comer', f:['como','comes','come','comemos','comen'], c:'en el mercado', en:['eat','eat','eats'], enC:'at the market', why:'A regular -er verb: -o, -es, -e, -emos, -en.' },
-  { u:0, id:'tener', f:['tengo','tienes','tiene','tenemos','tienen'], c:'hambre', en:['am','are','is'], enC:'hungry', why:'In Spanish you have hunger. Tener is irregular: tengo, then e becomes ie except with nosotros.' },
-  { u:1, id:'ser', f:['soy','eres','es','somos','son'], c:'de Guadalajara', en:['am','are','is'], enC:'from Guadalajara', why:'Origin and identity use ser, which has to be memorised: soy, eres, es, somos, son.' },
-  { u:1, id:'estar', f:['estoy','estás','está','estamos','están'], c:'en casa', en:['am','are','is'], enC:'at home', why:'Location and passing states use estar. Watch the accents on estás, está and están.' },
-  { u:1, id:'hablar', f:['hablo','hablas','habla','hablamos','hablan'], c:'español', en:['speak','speak','speaks'], enC:'Spanish', why:'A regular -ar verb: -o, -as, -a, -amos, -an.' },
-  { u:1, id:'vivir', f:['vivo','vives','vive','vivimos','viven'], c:'en Puebla', en:['live','live','lives'], enC:'in Puebla', why:'A regular -ir verb. It matches -er verbs except nosotros, which takes -imos.' },
-  { u:2, id:'ir', f:['voy','vas','va','vamos','van'], c:'al centro', en:['am going','are going','is going'], enC:'downtown', why:'Ir looks nothing like its forms: voy, vas, va, vamos, van.' },
-  { u:2, id:'poder', f:['puedo','puedes','puede','podemos','pueden'], c:'venir mañana', en:['can','can','can'], enC:'come tomorrow', why:'Poder turns o into ue in every form except nosotros.' },
-  { u:2, id:'hacer', f:['hago','haces','hace','hacemos','hacen'], c:'la tarea', en:['do','do','does'], enC:'the homework', why:'Only yo is irregular: hago. The rest follow the -er pattern.' },
-  { u:2, id:'trabajar', f:['trabajo','trabajas','trabaja','trabajamos','trabajan'], c:'mucho', en:['work','work','works'], enC:'a lot', why:'A regular -ar verb: -o, -as, -a, -amos, -an.' }
+  { u:0, id:'querer', m:'to want', f:['quiero','quieres','quiere','queremos','quieren'], c:'unos tacos', en:['want','want','wants'], enC:'some tacos', why:'Querer turns e into ie in every form except nosotros.' },
+  { u:0, id:'necesitar', m:'to need', f:['necesito','necesitas','necesita','necesitamos','necesitan'], c:'una bolsa', en:['need','need','needs'], enC:'a bag', why:'A regular -ar verb: -o, -as, -a, -amos, -an.' },
+  { u:0, id:'comer', m:'to eat', f:['como','comes','come','comemos','comen'], c:'en el mercado', en:['eat','eat','eats'], enC:'at the market', why:'A regular -er verb: -o, -es, -e, -emos, -en.' },
+  { u:0, id:'tener', m:'to have', f:['tengo','tienes','tiene','tenemos','tienen'], c:'hambre', en:['am','are','is'], enC:'hungry', why:'In Spanish you have hunger. Tener is irregular: tengo, then e becomes ie except with nosotros.' },
+  { u:1, id:'ser', m:'to be (what something is)', f:['soy','eres','es','somos','son'], c:'de Guadalajara', en:['am','are','is'], enC:'from Guadalajara', why:'Origin and identity use ser, which has to be memorised: soy, eres, es, somos, son.' },
+  { u:1, id:'estar', m:'to be (how or where something is)', f:['estoy','estás','está','estamos','están'], c:'en casa', en:['am','are','is'], enC:'at home', why:'Location and passing states use estar. Watch the accents on estás, está and están.' },
+  { u:1, id:'hablar', m:'to speak', f:['hablo','hablas','habla','hablamos','hablan'], c:'español', en:['speak','speak','speaks'], enC:'Spanish', why:'A regular -ar verb: -o, -as, -a, -amos, -an.' },
+  { u:1, id:'vivir', m:'to live', f:['vivo','vives','vive','vivimos','viven'], c:'en Puebla', en:['live','live','lives'], enC:'in Puebla', why:'A regular -ir verb. It matches -er verbs except nosotros, which takes -imos.' },
+  { u:2, id:'ir', m:'to go', f:['voy','vas','va','vamos','van'], c:'al centro', en:['am going','are going','is going'], enC:'downtown', why:'Ir looks nothing like its forms: voy, vas, va, vamos, van.' },
+  { u:2, id:'poder', m:'can, to be able to', f:['puedo','puedes','puede','podemos','pueden'], c:'venir mañana', en:['can','can','can'], enC:'come tomorrow', why:'Poder turns o into ue in every form except nosotros.' },
+  { u:2, id:'hacer', m:'to do, to make', f:['hago','haces','hace','hacemos','hacen'], c:'la tarea', en:['do','do','does'], enC:'the homework', why:'Only yo is irregular: hago. The rest follow the -er pattern.' },
+  { u:2, id:'trabajar', m:'to work', f:['trabajo','trabajas','trabaja','trabajamos','trabajan'], c:'mucho', en:['work','work','works'], enC:'a lot', why:'A regular -ar verb: -o, -as, -a, -amos, -an.' }
 ];
 
 // Riders on the combi, by verb person. e: which English verb form to use (0 I, 1 plain, 2 he/she)
