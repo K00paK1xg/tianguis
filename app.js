@@ -168,6 +168,9 @@ function judge(input, answers) {
   return { ok: false };
 }
 
+// One small line under a word: its beats, then the sounds that trip up English speakers
+const soundLine = t => { const b = SOUND.beat(t), n = SOUND.brief(t, 2); return b.includes('<b>') || n ? `<span class="snds">${b.includes('<b>') ? `<span class="beat" lang="es">${b}</span> ` : ''}${n}</span>` : ''; };
+
 /* ---------- Drawings ---------- */
 const svg = (b, v = '0 0 64 64') => `<svg viewBox="${v}" aria-hidden="true">${b}</svg>`;
 const leaf = '<path d="M32 16q2-12 14-11-2 11-14 11z" fill="#2f8f3a"/>';
@@ -227,6 +230,42 @@ function townHTML() {
 }
 const shopOpen = () => S.story.at >= 2 || townOpen();
 
+/* ---------- Updates ---------- */
+const VERSION = 15; // keep in step with CACHE in sw.js
+const canUpdate = 'serviceWorker' in navigator && window.isSecureContext && !window.claude;
+let reg = null, waiting = null, updating = false;
+const updateBar = () => waiting ? '<button class="update" id="update">New version ready. Tap to update</button>' : '';
+function offerUpdate(w) {
+  waiting = w; const nav = $('.tabs'); if (!nav || $('#update')) return; // mid-game it waits until you are back on a tab
+  nav.insertAdjacentHTML('afterbegin', updateBar()); $('#update').onclick = applyUpdate; $('#live').textContent = 'A new version is ready.';
+}
+function applyUpdate() {
+  updating = true; const b = $('#update'); if (b) { b.disabled = true; b.textContent = 'Updating'; }
+  waiting?.postMessage('update'); setTimeout(() => location.reload(), 4000); // in case the switch is never announced
+}
+function watchUpdates() {
+  const sw = navigator.serviceWorker;
+  sw.addEventListener('controllerchange', () => { if (updating) location.reload(); });
+  sw.register('sw.js', { updateViaCache: 'none' }).then(r => {
+    reg = r; if (r.waiting && sw.controller) offerUpdate(r.waiting);
+    r.addEventListener('updatefound', () => { const w = r.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed' && sw.controller && r.waiting === w) offerUpdate(w); }); });
+    r.update().catch(() => {});
+  }).catch(() => {});
+  // A phone can keep the app open for days, so look again whenever you come back to it
+  let last = Date.now(); const look = () => { if (document.visibilityState === 'visible' && Date.now() - last > 6e4) { last = Date.now(); reg?.update().catch(() => {}); } };
+  document.addEventListener('visibilitychange', look); addEventListener('pageshow', look); setInterval(look, 18e5);
+}
+async function checkUpdate() {
+  const m = $('#vermsg'), tell = t => { if (m.isConnected) m.textContent = t; };
+  if (waiting) return applyUpdate();
+  tell('Checking.');
+  try {
+    if (!reg || !navigator.onLine) throw 0; await reg.update();
+    const w = reg.installing; if (w) { tell('Downloading the new version.'); await new Promise(ok => { const f = () => { if (w.state !== 'installing') ok(); }; w.addEventListener('statechange', f); f(); }); if (w.state === 'redundant') throw 0; }
+    tell(reg.waiting ? 'New version ready. Tap the button at the bottom to update.' : 'You have the newest version. After a change on GitHub, allow a few minutes for the site to rebuild.');
+  } catch { tell("Couldn't check. Make sure you're online and try again."); }
+}
+
 /* ---------- Home: five tabs ---------- */
 const line = d => `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const TABS = [
@@ -269,6 +308,11 @@ const PAGE = {
     <section class="games"><h2>Pick one game</h2>${GAMES.map(([k, n, d]) => `<button data-game="${k}">${ICON[k]}<span><b>${n}</b>${d}</span></button>`).join('')}</section>
     <section><h2>Where new words come from</h2><div class="units">${UNITS.map((u, i) => { const t = ALL.filter(x => x.u === i), p = t.reduce((n, x) => n + Math.min(4, box(x.id)), 0) / t.length / 4; return `<button aria-pressed="${S.unit === i}" data-unit="${i}">${u.name}<i><u style="width:${Math.round(p * 100)}%"></u></i></button>`; }).join('')}</div>
       <p class="quiet" style="margin-top:8px">${UNITS[S.unit].goal}. Reviews always come from everything you've started.</p></section>
+    <section id="sounds"><h2>How it sounds</h2><p class="quiet">Two kinds of r, and a few letters that don't do what English expects.</p>
+      <details><summary>Soft r or hard r?</summary><p>Between vowels, one r is a soft tap and rr is a hard roll. It can change the word: <b lang="es">pero</b> is but, <b lang="es">perro</b> is dog. <b lang="es">Caro</b> is expensive, <b lang="es">carro</b> is a car.</p><div class="row">${['pero', 'perro', 'caro', 'carro'].map(w => hear(w, w)).join('')}</div><p>An r at the start of a word is hard too, and so is an r after n, l or s: <b lang="es">rico</b>, <b lang="es">Enrique</b>. Everywhere else it is soft. If you can't roll it yet, keep going. People will still understand you, and many learners need weeks.</p></details>
+      <details><summary>Where the beat falls</summary><p>An accent mark shows you the loud part: <b lang="es">camión</b>. With no mark, words ending in a vowel, n or s are loud on the second-to-last beat, <b lang="es">boleto</b>, and the rest on the last, <b lang="es">celular</b>. Here the loud part is in bold: <span class="beat" lang="es">${['camión', 'boleto', 'celular'].map(SOUND.beat).join(', ')}</span>.</p></details>
+      <details><summary>The five vowels</summary><p>Short, and always the same: <b>a</b> as in father, <b>e</b> as in bet, <b>i</b> as in machine, <b>o</b> as in more, <b>u</b> as in rule. Stop each one cleanly. English slides no into "no-oo". Spanish doesn't.</p></details>
+      ${SOUND.GUIDE.map(([id, ex]) => `<details><summary>${SOUND.INFO[id][0]}: ${SOUND.INFO[id][1].replace(/^(soft|hard) r, /, '')}</summary><p>${SOUND.INFO[id][2]}</p><p class="beat" lang="es">${ex.map(SOUND.beat).join(', ')}</p><div class="row">${ex.map(w => hear(w, w)).join('')}</div></details>`).join('')}</section>
     <section><h2>Grammar on one page</h2>${NOTES[S.unit].map(([h, t]) => `<details><summary>${h}</summary><p>${t}</p></details>`).join('')}</section></div>`;
   },
   town(T) { return `<div class="wrap">${townHTML()}
@@ -288,6 +332,7 @@ const PAGE = {
     <p class="quiet">Rank comes only from Spanish you still know a day or more later. Chispa grows with it.</p>
     <div class="stats"><div><b>${kept}</b><span>remembered a day+</span></div><div><b>${seen.length}</b><span>started of ${ALL.length}</span></div><div><b>${strong}</b><span>held for a week+</span></div><div><b>${b ? Math.round(a / b * 100) + '%' : 'Not yet'}</b><span>recalled after a day+</span></div></div>
     <section><h2>Reading</h2><p class="quiet" style="margin-bottom:8px">Every character has their own lettering. If any of it is hard to read, switch to one plain font.</p><button class="pill" id="plain" aria-pressed="${T.plain}">${plainText()}</button></section>
+    ${canUpdate ? `<section><h2>Version ${VERSION}</h2><p class="quiet" style="margin-bottom:8px">Updating never touches your progress.</p><button class="pill" id="ver">Check for updates</button><p id="vermsg" class="quiet" role="status" style="margin-top:8px"></p></section>` : ''}
     <section><h2>Your progress is on this device only</h2>
       <p class="quiet">Clearing browser data erases it. Copy this backup somewhere safe, or paste one in to restore it.</p>
       <label class="sr" for="bk">Backup code</label><textarea id="bk" rows="3" style="margin:10px 0" spellcheck="false"></textarea>
@@ -299,11 +344,12 @@ function home() {
   const T = S.story, now = Date.now(), seen = Object.keys(S.items), due = dueCount(), strong = seen.filter(id => S.items[id].b >= 5).length, [a, b] = S.late;
   const mark = { practice: due ? [due > 99 ? '99+' : due, 'to review'] : 0, story: newSecret() >= 0 ? ['', 'new secret'] : 0, town: canBuild() ? ['', 'something you can buy'] : 0 };
   app.innerHTML = `${tab === 'goals' ? '' : `<header class="bar"><div class="wrap title"><h1>${TABS.find(x => x[0] === tab)[1]}</h1><span class="pesos">$${S.pesos}</span></div></header>`}<div class="page">${PAGE[tab](T, due, held(), seen, strong, a, b)}</div>
-  <nav class="tabs" aria-label="Sections"><div>${TABS.map(([k, n, i]) => `<button data-tab="${k}" ${tab === k ? 'aria-current="page"' : ''}>${i}<span>${n}</span>${mark[k] ? `<em class="${mark[k][0] === '' ? 'spot' : ''}">${mark[k][0]}<span class="sr"> ${mark[k][1]}</span></em>` : ''}</button>`).join('')}</div></nav>`;
+  <nav class="tabs" aria-label="Sections">${updateBar()}<div>${TABS.map(([k, n, i]) => `<button data-tab="${k}" ${tab === k ? 'aria-current="page"' : ''}>${i}<span>${n}</span>${mark[k] ? `<em class="${mark[k][0] === '' ? 'spot' : ''}">${mark[k][0]}<span class="sr"> ${mark[k][1]}</span></em>` : ''}</button>`).join('')}</div></nav>`;
   window.scrollTo(0, spot[tab] || 0);
   const on = (sel, fn) => { const e = $(sel); if (e) e.onclick = fn; };
   $$('[data-tab]').forEach(x => x.onclick = () => { go(x.dataset.tab, x.dataset.tab === tab); $(`[data-tab="${tab}"]`).focus({ preventScroll: true }); });
   $$('[data-do]').forEach(x => x.onclick = () => ({ practice: () => start(null), gifts: () => goTo('town', '#shop'), story: () => go('story', true) })[x.dataset.do]());
+  on('#update', applyUpdate); on('#ver', checkUpdate);
   on('#go', () => start(null));
   on('#look', () => mirror());
   on('#tale', () => { if (T.done) { S.story = Object.assign(freshStory(), { name: T.name, gold: T.gold, help: T.help, plain: T.plain, open: T.open, seen: T.seen, poked: T.poked, trial: T.trial, own: T.own, goal: T.goal, me: T.me }); save(); } S.story.name ? play(S.story.at) : askName(); });
@@ -377,7 +423,7 @@ const PLAY = {
   bet(x, el) {
     const w = x.d;
     if (!S.items[x.id]) { // first meeting: learn it, then recall it a few turns later
-      el.innerHTML = `<div class="card">${PIC[w.id] && w.pl ? svg(PIC[w.id]) : ''}<p class="quiet">New word</p><p class="big">${w.es}</p><p><b>${w.en}</b></p><div class="row" style="justify-content:center;margin:12px 0">${hear(w.es)}${hear(w.ex, 'Hear the example')}</div><p>${w.ex}</p><p class="quiet">${w.exEn}</p></div>${w.note ? `<div class="bubble">${w.note}</div>` : ''}`;
+      el.innerHTML = `<div class="card">${PIC[w.id] && w.pl ? svg(PIC[w.id]) : ''}<p class="quiet">New word</p><p class="big">${w.es}</p><p><b>${w.en}</b></p><div class="row" style="justify-content:center;margin:12px 0">${hear(w.es)}${hear(w.ex, 'Hear the example')}</div><p>${w.ex}</p><p class="quiet">${w.exEn}</p></div>${SOUND.card(w.es)}${w.note ? `<div class="bubble">${w.note}</div>` : ''}`;
       dock('<p class="quiet">Say it out loud twice. You will be asked for it shortly.</p><button class="main" id="nxt">Got it</button>');
       say(w.es);
       $('#nxt').onclick = () => { S.items[x.id] = { b: 0, due: Date.now() }; save(); again(x.id, 4); R.i++; next(); };
@@ -387,7 +433,7 @@ const PLAY = {
     el.innerHTML = `<h2>${cap(w.en)}</h2><p class="quiet">How sure are you? Win the bet if you get it right, lose it if you don't.</p><div class="stakes">${stakes.map(([n, t]) => `<button class="pill" data-st="${n}" aria-pressed="${n === mid}"><b>$${n}</b>${t}</button>`).join('')}</div>${field('Your answer in Spanish')}`;
     const go = () => {
       const r = judge($('#in').value, [w.es, ...(w.alt || [])]);
-      result(x, { ok: r.ok, tip: r.tip, pesos: r.ok ? stake : -Math.min(stake, S.pesos), climb: stake > 1, ans: w.es, en: `${w.ex} ${w.exEn}`, why: w.note, head: !r.ok && stake === hi ? 'Certain, but no. These stick best' : undefined });
+      result(x, { ok: r.ok, tip: r.tip, pesos: r.ok ? stake : -Math.min(stake, S.pesos), climb: stake > 1, ans: w.es, en: `${w.ex} ${w.exEn}`, why: w.note, extra: soundLine(w.es), head: !r.ok && stake === hi ? 'Certain, but no. These stick best' : undefined });
     };
     checkButton(go); wireField(go);
     $$('[data-st]').forEach(b => b.onclick = () => { stake = +b.dataset.st; $$('[data-st]').forEach(c => c.setAttribute('aria-pressed', c === b)); $('#in').focus(); });
@@ -459,7 +505,7 @@ const PLAY = {
   line(x, el) {
     const l = x.d;
     if (!S.items[x.id]) { // first meeting: learn the sentence, then rebuild it a few turns later
-      el.innerHTML = `<div class="card"><p class="quiet">${l.scene}</p><p>${l.goal}</p><p class="big" lang="es" style="font-size:32px">${l.show}</p><div class="row" style="justify-content:center">${hear(l.show)}</div></div><p class="words">${l.ok[0].split(' ').map(w => `<span><b lang="es">${w}</b><small>${TILE[w]}</small></span>`).join('')}</p><div class="bubble">${l.why}</div>`;
+      el.innerHTML = `<div class="card"><p class="quiet">${l.scene}</p><p>${l.goal}</p><p class="big" lang="es" style="font-size:32px">${l.show}</p><div class="row" style="justify-content:center">${hear(l.show)}</div></div><p class="words">${l.ok[0].split(' ').map(w => `<span><b lang="es">${w}</b><small>${TILE[w]}</small></span>`).join('')}</p><div class="bubble">${l.why}</div>${SOUND.card(l.show)}`;
       dock('<p class="quiet">Say it out loud twice. You will build it yourself shortly.</p><button class="main" id="nxt">Got it</button>'); say(l.show);
       $('#nxt').onclick = () => { S.items[x.id] = { b: 0, due: Date.now() }; save(); again(x.id, 4); R.i++; next(); };
       return;
@@ -469,7 +515,7 @@ const PLAY = {
       dock('<button class="main" id="rev">Show the answer</button>');
       $('#rev').onclick = () => {
         say(norm(l.show));
-        dock(`<p class="ans">${l.show}</p><p>${l.why}</p><div class="row">${hear(l.show)}<button class="pill" id="y">I said that</button><button class="pill" id="n">I missed something</button></div>`);
+        dock(`<p class="ans">${l.show}</p>${soundLine(l.show)}<p>${l.why}</p><div class="row">${hear(l.show)}<button class="pill" id="y">I said that</button><button class="pill" id="n">I missed something</button></div>`);
         $('#y').onclick = () => result(x, { ok: true, ans: l.show }); $('#n').onclick = () => result(x, { ok: false, ans: l.show, why: l.why, head: 'It comes back shortly' });
       };
       return;
@@ -477,7 +523,7 @@ const PLAY = {
     const tiles = shuffle([...l.ok[0].split(' '), ...l.x]), chosen = [];
     el.innerHTML = `<p class="quiet">${l.scene}</p><h2>${l.goal}</h2><p class="quiet">Say it aloud first, then build it. Not every tile is needed.</p><div class="tiles tray" id="tray" aria-label="Your sentence"></div><div class="tiles" id="bank">${tiles.map((t, i) => `<button class="pill" data-t="${i}" data-w="${t}">${face(t, box(x.id) < 1)}</button>`).join('')}</div>`;
     const draw = () => { $('#tray').innerHTML = chosen.map((i, k) => `<button class="pill" data-k="${k}" aria-label="Remove ${tiles[i]}">${tiles[i]}</button>`).join(''); $$('[data-t]').forEach(b => { const on = chosen.includes(+b.dataset.t); b.classList.toggle('gone', on); b.disabled = on; }); $$('[data-k]').forEach(b => b.onclick = () => { chosen.splice(+b.dataset.k, 1); draw(); }); ready(chosen.length); };
-    checkButton(() => { const t = chosen.map(i => tiles[i]).join(' '), ok = l.ok.includes(t); result(x, { ok, tip: ok ? '' : `You said: ${t}`, ans: l.show, why: l.why }); });
+    checkButton(() => { const t = chosen.map(i => tiles[i]).join(' '), ok = l.ok.includes(t); result(x, { ok, tip: ok ? '' : `You said: ${t}`, ans: l.show, why: l.why, extra: soundLine(l.show) }); });
     $$('[data-t]').forEach(b => b.onclick = () => { chosen.push(+b.dataset.t); draw(); });
   }
 };
@@ -556,7 +602,7 @@ function play(at, replay = false, custom = null) {
     if (sc.boss && hearts <= 0) return lost();
     now_ = null; const b = q.shift(); if (!b) return won();
     if ((b.teach || b.help) && !help) return step();
-    if (b.teach) { size(true); box_(`<div class="lesson"><div class="tip">${ART.chispa(stageAt(held()))}<h2>${b.teach}</h2></div>${b.t.map(([es, en]) => `<div class="pair"><b lang="es">${es}</b><span>${en}</span>${/…/.test(es) ? '' : hear(es, 'Hear')}</div>`).join('')}<p class="why">${b.note}</p></div>`); return on('Got it'); }
+    if (b.teach) { size(true); const met = new Set(), tips = es => { const t = SOUND.brief(es, 2, met); return t ? `<p class="snds">${t}</p>` : ''; }; box_(`<div class="lesson"><div class="tip">${ART.chispa(stageAt(held()))}<h2>${b.teach}</h2></div>${b.t.map(([es, en]) => `<div class="pair"><b lang="es">${es}</b><span>${en}</span>${/…/.test(es) ? '' : hear(es, 'Hear')}${tips(es)}</div>`).join('')}<p class="why">${b.note}</p></div>`); return on('Got it'); }
     if (b.late) { if (replay ? flags.late : clock > CHAPTER.bus) { flags.late = true; q = [...b.late, ...q]; } return step(); }
     if (b.when && !flags[b.when] || b.unless && flags[b.unless]) return step();
     if (b.past !== undefined && b.past !== (clock + 8 > CHAPTER.bus)) return step();
@@ -684,12 +730,12 @@ function play(at, replay = false, custom = null) {
   }
   hud(); eng(); paint(); step();
 }
-document.addEventListener('click', e => { const g = e.target.closest('[data-gl]'); if (!g) return; const box = g.closest('.recall,.vn'), out = box && $('.gloss', box); if (out) out.innerHTML = `<b>${g.textContent.replace(/[¿?¡!.,…:]/g, '')}</b> ${g.dataset.gl}`; });
+document.addEventListener('click', e => { const g = e.target.closest('[data-gl]'); if (!g) return; const box = g.closest('.recall,.vn'), out = box && $('.gloss', box); if (out) out.innerHTML = `<b>${g.textContent.replace(/[¿?¡!.,…:]/g, '')}</b> ${g.dataset.gl}${/[a-z]/i.test(g.textContent) ? soundLine(g.textContent) : ''}`; });
 
 /* ---------- Start, keep state across updates, work offline ---------- */
 const boot = d => { if (d && d.S) S = clean(d.S); if (d && TABS.some(x => x[0] === d.tab)) tab = d.tab; if (d && d.R && Array.isArray(d.R.q) && d.R.q.every(i => byId[i])) { R = d.R; next(); } else home(); };
 const hot = window.claude?.hot;
 try { hot?.snapshot?.(() => ({ S, R, tab })); } catch {}
 if (hot?.ready) hot.ready(boot); else boot(hot?.data);
-if ('serviceWorker' in navigator && window.isSecureContext && !window.claude) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (canUpdate) watchUpdates();
 }

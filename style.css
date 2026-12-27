@@ -150,3 +150,8 @@ textarea,input{width:100%;font-size:18px;padding:12px 14px;border:2px solid var(
 .aim{flex:1 1 0}.aim b,.aim .quiet{display:block}.aim i{display:block;height:7px;border-radius:4px;background:var(--line);margin-top:6px;overflow:hidden}.aim u{display:block;height:100%;background:var(--mango)}
 #shop{scroll-margin-top:60px}
 .dock{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+.tabs .update{display:block;width:100%;max-width:640px;min-height:46px;margin:0 auto 6px;background:var(--mango);color:#2b0a1f;font-size:16px;font-weight:800}.page:has(+.tabs .update){padding-bottom:calc(146px + env(safe-area-inset-bottom))}
+.say h3{font-size:19px;margin-bottom:4px}.beat{letter-spacing:.01em}.say .beat{font-size:23px;margin-bottom:6px}.beat b{color:var(--name);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
+.say p+p{margin-top:6px}.ltr,.snd b{color:var(--name)}.snds{display:block;font:400 15px/1.45 Figtree,system-ui,sans-serif;color:var(--quiet);margin-top:3px}.snd{margin-right:10px}.pair .snds{flex:1 0 100%;margin:0}#sounds .row{margin:0 0 12px}#sounds details .beat{margin:4px 0 8px}
+.pair .snds b,.pair .snds span{font-size:15px;flex:none}
+.snds b,.gloss .snds b,.pair .snds b{font:700 15px/1.45 Figtree,system-ui,sans-serif}.gloss .snds{font-size:16px}

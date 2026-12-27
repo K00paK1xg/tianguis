@@ -22,7 +22,8 @@ Chapter 1, *La campana*: a village bell disappears on fiesta day, and you find i
 | `app.js` | The story engine, five practice games, answer checking and review schedule |
 | `style.css` | Colors and layout |
 | `fonts/` | One typeface per character, bundled so the app works offline (licenses in `LICENSES.txt`) |
-| `sw.js` | Offline support. Raise the number in `CACHE` after any change. |
+| `sounds.js` | Pronunciation notes and syllables, worked out from spelling. |
+| `sw.js` | Offline support and updates. After any change, raise the number in `CACHE` here and `VERSION` in `app.js` to match, and upload both. Open apps then show an update button. |
 
 Keep existing `id` values in `content.js`, because saved progress is attached to them.
 
