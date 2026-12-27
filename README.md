@@ -26,6 +26,22 @@ Chapter 1, *La campana*: a village bell disappears on fiesta day, and you find i
 
 Keep existing `id` values in `content.js`, because saved progress is attached to them.
 
+## The town
+
+After chapter 1 the player buys San Jacinto for one peso and rebuilds it. Each lot (`LOTS` in `story.js`) costs pesos and opens with a conversation from a real setting: bakery, salon, doctor, vet, restaurant, bank, police station. Festivals and rival towns are lots too (`event`), and open once the town is ready. Population is 900, plus the people each building brings, plus 12 for every item remembered after a day or more. The long goal is to pass Mexico City (9,216,407, INEGI Encuesta Intercensal 2025).
+
+## Tabs
+
+The home screen has five tabs (`PAGE` in `app.js`): Goals (main and side goals, next step), Practice, Town (buildings, festivals, gifts), Story (scenes, secrets, people) and You (look, rank, settings, backup).
+
+## The player's character
+
+Players build a character with free basics. Hairstyles, colors, accessories and pets (`MINE` in `story.js`) are bought in Spanish at the salon, the stall and the vet. In dialogue, `~` becomes -o or -a to match how the player wants to be described.
+
+## What pesos are for
+
+Practice earns pesos, and pesos buy things for the town (`SHOP` in `story.js`), ordered in Spanish at Don Beto's stall. Each purchase then appears in the story. A right answer pays $6 if it was remembered for a day or more, $2 if it was new or due, and $1 if it wasn't due. Story rewards are paid once, so replaying doesn't earn more. Pesos never buy rank, hints or story.
+
 ## Secret scenes
 
 Four scenes sit outside the main story. Each opens in a different way: finishing the chapter, being kind to everyone, offending at least two people, or looking at every object. They are in `SECRETS` in `story.js`.

@@ -13,7 +13,7 @@ const SLIPS = { serestar:'ser and estar', usted:'tú and usted', genero:'el and 
 
 const CAST = {
   chela: { name:'Doña Chela', pitch:.8 }, beto: { name:'Don Beto', pitch:.7 }, diego: { name:'Diego', pitch:1.5 },
-  tono: { name:'Toño', pitch:.9 }, lupita: { name:'Lupita', pitch:1.2 }, chofer: { name:'The combi driver', pitch:.75 }, licenciado: { name:'El Licenciado', pitch:1.9 }, paloma: { name:'The pigeon', pitch:1.3 }
+  tono: { name:'Toño', pitch:.9 }, lupita: { name:'Lupita', pitch:1.2 }, chofer: { name:'The combi driver', pitch:.75 }, meche: { name:'Meche', pitch:1.1 }, doctora: { name:'Dr. Solís', pitch:1 }, yadira: { name:'Yadira', pitch:1.25 }, paco: { name:'Paco, the vet', pitch:.95 }, ramirez: { name:'Officer Ramírez', pitch:.8 }, fermin: { name:'The mayor of Santa Rita', pitch:.7 }, licenciado: { name:'El Licenciado', pitch:1.9 }, paloma: { name:'The pigeon', pitch:1.3 }
 };
 
 const CHAPTER = { title:'La campana', place:'San Jacinto', start:240, bus:300 }; // minutes after noon
@@ -23,7 +23,7 @@ const SCENES = [
   { n:"You step off the bus in San Jacinto, population 900, on the day of its fiesta. At eight tonight the whole town waits for one sound: {campana|the bell}." },
   { n:"A painted wooden creature drops onto your shoulder as if it had a reservation." },
   { p:"I'm Chispa. I'm an alebrije: part cat, part something that hasn't arrived yet. I speak two languages and I'm modest in neither. Tap any Spanish word to see what it means." },
-  { look:"You have a minute before anyone notices you.", spots:[["The bench", "Carved into the wood: BETO + ???. The question marks are also his."], ["A sign", "<b lang='es'>NO PISAR EL PASTO</b>. Keep off the grass. There is no grass. There is only the sign."], ["The church tower", "An empty hook where a bell should be. A pigeon sits beside it, trying to look uninvolved."]] },
+  { look:"You have a minute before anyone notices you.", spots:[["The bench", "Carved into the wood: BETO + ???. The question marks are also his."], ["A sign", "<b lang='es'>NO PISAR EL PASTO</b>. Keep off the grass. There is no grass. There is only the sign.", "pasto", "<b lang='es'>NO PISAR EL PASTO</b>. Keep off the grass. There is grass now, thanks to you. The sign has never stood so straight."], ["The church tower", "An empty hook where a bell should be. A pigeon sits beside it, trying to look uninvolved."]] },
   { n:'An older woman is searching under a bench. She looks up.' },
   { c:'chela', s:'Buenas tardes. ¿Quién es usted?', e:'Good afternoon. Who are you?', m:'worry' },
   { teach:"How to answer her", t:[["Soy …", "I am …"], ["Mucho gusto.", "Nice to meet you."], ["usted", "you, said with respect"]], note:"She called you usted. Give that same respect back to any older person you've just met." },
@@ -267,7 +267,7 @@ const TIPS = {
 };
 
 // Meanings printed on the word tiles
-const TILE = { soy:'I am',mucho:'much',gusto:'pleasure',estoy:'I am (now)',es:'is',disculpe:'excuse me',está:'is (now, where)',usted:'you (respect)',bien:'well',estás:'you are (now)',tú:'you (friend)',puedo:'I can',ayudar:'to help',puede:'he, she can',ayuda:'he, she helps',me:'to me',da:'you give',dos:'two',aguacates:'avocados',por:'for',favor:'favor',doy:'I give',dónde:'where',la:'the (f)',campana:'bell',el:'the (m)',casa:'house',de:'of, from',toño:'his name',perdón:'sorry',necesita:'you need (usted)',algo:'anything',necesitas:'you need (tú)',están:'are (now, where)',las:'the (f, many)',papas:'potatoes',los:'the (m, many)',lejos:'far',parada:'bus stop',necesito:'I need',ver:'to see',con:'with',no:'no, not',eres:'you are',malo:'bad',sí:'yes',vamos:"let's go, we go",a:'to',plaza:'town square',al:'to the (m)',van:'they go',aquí:'here',enfermo:'sick (m)',enferma:'sick (f)',cuánto:'how much',cuestan:'they cost',mangos:'mangos',cuesta:'it costs',hacen:'they do',tengo:'I have',hambre:'hunger',quiero:'I want',cebolla:'onion',hago:'I do',agua:'water',fría:'cold (f)',frío:'cold (m)',una:'a (f)',bolsa:'bag',grande:'big',un:'a (m)',queremos:'we want',cuenta:'check',quieren:'they want',tiene:'you have (usted)',cambio:'change',tienes:'you have (tú)',hace:'he, she does',estados:'states',unidos:'united',desde:'since, from',mi:'my',abuela:'grandmother',cansada:'tired (f)',cansado:'tired (m)',gustan:'they please',tacos:'tacos',gusta:'it pleases',yo:'I',hermano:'brother',veinte:'twenty',años:'years',llamo:'I call',ana:'name',llama:'he, she calls',mis:'my (many)',primos:'cousins',viven:'they live',en:'in',puebla:'a city',vive:'he, she lives',somos:'we are',amigos:'friends',estamos:'we are (now)',son:'they are',entiendo:'I understand',entiende:'he, she understands',mañana:'tomorrow',voy:'I go',comer:'to eat',como:'I eat',mercado:'market',hoy:'today',que:'that',trabajar:'to work',trabajo:'I work',siga:'keep going (usted)',derecho:'straight',derecha:'right side',sigo:'I keep going',ahorita:'right now',hay:'there is',camión:'bus',farmacia:'pharmacy',cerca:'near',mole:'mole',muy:'very',rico:'delicious',fuiste:'you went (tú)',va:'he, she goes',usar:'to use',uso:'I use',ella:'she',sabe:'he, she knows',sé:'I know',él:'he',corbata:'tie',morada:'purple (f)',morado:'purple (m)' ,qué:'what' };
+const TILE = { soy:'I am',mucho:'much',gusto:'pleasure',estoy:'I am (now)',es:'is',disculpe:'excuse me',está:'is (now, where)',usted:'you (respect)',bien:'well',estás:'you are (now)',tú:'you (friend)',puedo:'I can',ayudar:'to help',puede:'he, she can',ayuda:'he, she helps',me:'to me',da:'you give',dos:'two',aguacates:'avocados',por:'for',favor:'favor',doy:'I give',dónde:'where',la:'the (f)',campana:'bell',el:'the (m)',casa:'house',de:'of, from',toño:'his name',perdón:'sorry',necesita:'you need (usted)',algo:'anything',necesitas:'you need (tú)',están:'are (now, where)',las:'the (f, many)',papas:'potatoes',los:'the (m, many)',lejos:'far',parada:'bus stop',necesito:'I need',ver:'to see',con:'with',no:'no, not',eres:'you are',malo:'bad',sí:'yes',vamos:"let's go, we go",a:'to',plaza:'town square',al:'to the (m)',van:'they go',aquí:'here',enfermo:'sick (m)',enferma:'sick (f)',cuánto:'how much',cuestan:'they cost',mangos:'mangos',cuesta:'it costs',hacen:'they do',tengo:'I have',hambre:'hunger',quiero:'I want',cebolla:'onion',hago:'I do',agua:'water',fría:'cold (f)',frío:'cold (m)',una:'a (f)',bolsa:'bag',grande:'big',un:'a (m)',queremos:'we want',cuenta:'check',quieren:'they want',tiene:'you have (usted)',cambio:'change',tienes:'you have (tú)',hace:'he, she does',estados:'states',unidos:'united',desde:'since, from',mi:'my',abuela:'grandmother',cansada:'tired (f)',cansado:'tired (m)',gustan:'they please',tacos:'tacos',gusta:'it pleases',yo:'I',hermano:'brother',veinte:'twenty',años:'years',llamo:'I call',ana:'name',llama:'he, she calls',mis:'my (many)',primos:'cousins',viven:'they live',en:'in',puebla:'a city',vive:'he, she lives',somos:'we are',amigos:'friends',estamos:'we are (now)',son:'they are',entiendo:'I understand',entiende:'he, she understands',mañana:'tomorrow',voy:'I go',comer:'to eat',como:'I eat',mercado:'market',hoy:'today',que:'that',trabajar:'to work',trabajo:'I work',siga:'keep going (usted)',derecho:'straight',derecha:'right side',sigo:'I keep going',ahorita:'right now',hay:'there is',camión:'bus',farmacia:'pharmacy',cerca:'near',mole:'mole',muy:'very',rico:'delicious',fuiste:'you went (tú)',va:'he, she goes',usar:'to use',uso:'I use',ella:'she',sabe:'he, she knows',sé:'I know',él:'he',corte:'haircut',corto:'short (m)',corta:'short (f)',encanta:'it enchants',encantan:'they enchant',licenciado:'sir, the rooster',abra:'open (usted)',abre:'open (tú)',pico:'beak',mesa:'table',para:'for',qué:'what',recomiendas:'you recommend (tú)',recomienda:'you recommend (usted)',cuento:'story',perdí:'I lost',pierdo:'I lose',celular:'cell phone',negro:'black (m)',negra:'black (f)',pequeño:'small',y:'and',llame:'call (usted)',policía:'police',pongo:'I put',pone:'he, she puts',flores:'flowers',podemos:'we can',buscarlo:'to look for him',nuestro:'our',pan:'bread',mejor:'better',más:'more',su:'your, his, her',copete:'quiff',trenzas:'braids',mohawk:'mohawk',pelo:'hair',rubio:'blond (m)',rubia:'blond (f)',rosa:'pink',azul:'blue',gorra:'cap',paliacate:'bandana',aretes:'earrings',perro:'dog',gato:'cat',guajolote:'turkey',ajolote:'axolotl',pueblo:'town',charolas:'trays',tres:'three',conchas:'sweet rolls',concha:'sweet roll',nada:'nothing',más:'more',muchas:'many',le:'to him, her, you',duele:'it hurts',duelen:'they hurt',cabeza:'head',pies:'feet',quisiera:'I would like',abrir:'to open',depositar:'to deposit',cien:'100',ciento:'100 and …',pesos:'pesos',pelota:'ball',cobija:'blanket',unos:'some (m)',unas:'some (f)',lentes:'glasses',pasto:'grass',pasta:'pasta',sombrero:'hat',bufanda:'scarf',silla:'chair',luces:'lights',toldo:'awning',quiere:'he, she wants',corbata:'tie',morada:'purple (f)',morado:'purple (m)' ,qué:'what' };
 
 // Secret scenes. need: what opens each one    to: the scene moves to another place
 const SECRETS = [
@@ -353,6 +353,278 @@ const SECRETS = [
   {"p": "That's how she says forgiven."} ] }
 ];
 
+// Things to buy for the town. x: wrong tiles    c: who thanks you    after: the narrator, or Chispa when there is no c
+const SHOP = [
+  { id:"pelota", es:"una pelota", en:"a ball", to:"Diego", price:50, x:["un", "quiere"], bg:"plaza", c:["diego", "¡Gracias! Yo no la rompo.", "Thank you! I won't break it.", "happy"], after:"It is on the church roof within a minute." },
+  { id:"cobija", es:"una cobija", en:"a blanket", to:"Toño", price:60, x:["un", "quiere"], bg:"casa", c:["tono", "Gracias. Ahora sufro calientito.", "Thank you. Now I suffer nice and warm.", "happy"], after:"He asks you to describe how brave he looks." },
+  { id:"lentes", es:"unos lentes", en:"sunglasses", to:"Lupita", price:80, x:["un", "quiere"], bg:"parada", c:["lupita", "¡Qué padre! Ahora soy más rápida.", "So cool! Now I'm faster.", "happy"], after:"She is not faster." },
+  { id:"pasto", es:"pasto", en:"grass", to:"the plaza", price:100, x:["pasta", "quiere"], bg:"plaza", c:["chela", "¡Qué bonito! No pisar.", "How pretty! Keep off.", "happy"], after:"The sign has been waiting thirty years for this." },
+  { id:"sombrero", es:"un sombrero", en:"a hat", to:"El Licenciado", price:150, x:["una", "quiere"], bg:"calle", c:["licenciado", "Quiquiriquí.", "Cock-a-doodle-doo. (He is overcome.)", "calm"], after:"He wears it that same afternoon, to settle a dispute between two other chickens." },
+  { id:"bufanda", es:"una bufanda", en:"a scarf", to:"Chispa", price:200, x:["un", "quiere"], bg:"plaza", c:null, after:"For me? I'm made of wood. I don't get cold. This is completely unnecessary. … I'm never taking it off." },
+  { id:"silla", es:"una silla", en:"a chair", to:"Doña Chela", price:250, x:["un", "quiere"], bg:"cocina", c:["chela", "¿Para mí? Siéntate tú.", "For me? You sit down.", "happy"], after:"It takes eleven minutes and two witnesses, but in the end she sits." },
+  { id:"luces", es:"unas luces", en:"lights", to:"Relámpago", price:300, x:["unos", "quiere"], bg:"parada", c:["lupita", "¡Relámpago brilla!", "Lightning shines!", "happy"], after:"You can see the bus coming from two towns away. You have plenty of time." },
+  { id:"toldo", es:"un toldo", en:"an awning", to:"Don Beto", price:400, x:["una", "quiere"], bg:"puesto", c:["beto", "¿Para mí? No sé qué decir.", "For me? I don't know what to say.", "worry"], after:"That makes twice." }
+];
+const NUMS = { 40:'cuarenta', 50:'cincuenta', 60:'sesenta', 70:'setenta', 80:'ochenta', 90:'noventa', 100:'cien', 110:'ciento diez', 140:'ciento cuarenta', 150:'ciento cincuenta', 160:'ciento sesenta', 180:'ciento ochenta', 200:'doscientos', 220:'doscientos veinte', 230:'doscientos treinta', 250:'doscientos cincuenta', 270:'doscientos setenta', 280:'doscientos ochenta', 300:'trescientos', 320:'trescientos veinte', 380:'trescientos ochenta', 400:'cuatrocientos', 420:'cuatrocientos veinte' };
+
+// A visit to the stall, built like any other scene. pay: money changes hands
+function shopping(i) {
+  const step = i.price < 200 ? 10 : 20, less = i.price - step, near = i.price + step;
+  const amounts = (right, others) => [{ s:'$' + right, ok:1 }, ...others.map(n => ({ s:'$' + n, r:[{ p:`${NUMS[n][0].toUpperCase() + NUMS[n].slice(1)} is ${n}. Listen for ${NUMS[right]}: ${right}.` }] }))];
+  const total = (n, more) => ({ c:'beto', s:more ? `Para usted, ${NUMS[n]}.` : `Son ${NUMS[n]} pesos.`, e:more ? 'For you, … .' : 'That will be … pesos.', m:'happy', hide:1 });
+  const done = [{ to:i.bg }, ...(i.c ? [{ c:i.c[0], s:i.c[1], e:i.c[2], m:i.c[3] }, { n:i.after }] : [{ p:i.after }])];
+  return { id:'compra', es:'El puesto', en:`${i.en} for ${i.to}`, bg:'puesto', time:'day', shop:i, words:[], beats:[
+    { c:'beto', s:'¡Pásele! ¿Qué va a llevar?', e:'Come in! What will you have?', m:'happy' },
+    { teach:'What to ask for', t:[['quiero', 'I want'], [i.es, i.en], ['por favor', 'please']], note:'Put them together, in that order.' },
+    { build:`Ask for ${i.en}, please.`, show:`Quiero ${i.es}, por favor.`, ok:[`quiero ${i.es} por favor`, `por favor quiero ${i.es}`], x:i.x, why:'Quiero is I want. The little word in front has to match the thing.', topic:'genero' },
+    { teach:'Listen for the price', t:[less, i.price, near].sort((a, b) => a - b).map(n => [NUMS[n], String(n)]), note:'He is about to say one of these.' },
+    total(i.price),
+    { ask:'How much is he asking?', plain:1, loop:1, topic:'mexico', opts:amounts(i.price, [less, near]) },
+    { teach:'Paying, or not yet', t:[['aquí tiene', 'here you go'], ['¿Cuánto es lo menos?', "what's your best price? Word for word: how much is the least?"]], note:'Asking for a better price is part of a market. Ask once, with a smile.' },
+    { ask:'He holds out his hand. What do you say?', topic:'mexico', opts:[
+      { s:'Aquí tiene.', e:'Here you go.', ok:1, r:[{ pay:i.price }, ...done] },
+      { s:'¿Cuánto es lo menos?', e:"What's your best price?", ok:1, r:[
+        { n:'He clutches his heart. He looks at the sky. He has been waiting all day for someone to ask.' }, total(less, 1),
+        { ask:'What is his new price?', plain:1, loop:1, topic:'mexico', opts:amounts(less, [i.price, near]) }, { pay:less }, ...done] }] }] };
+}
+
+// The town. Each lot is bought with pesos and opens with a conversation you would really have there. people: who moves in
+const LOTS = [
+ { id:"llaves", es:"Las llaves", en:"Buy the town", name:"The deed", price:1, people:0, bg:"plaza", words:["llave", "pueblo"], blurb:"The mayor is gone. The town is for sale.", time:"day", lot:1, beats:[
+  {"n": "The mayor of San Jacinto left this morning. He left the keys in a potted plant, with a note that says sorry."},
+  {"c": "chela", "s": "El pueblo está en venta.", "e": "The town is for sale.", "m": "worry"},
+  {"n": "Half the shops are boarded up. The fountain has been under repair since before the fountain."},
+  {"c": "chela", "s": "Cuesta un peso.", "e": "It costs one peso.", "m": "calm"},
+  {"c": "beto", "s": "¿Es lo menos?", "e": "Is that the best price?", "m": "happy"},
+  {"n": "Everyone looks at Don Beto."},
+  {"teach": "Buying a town", "t": [["quiero el pueblo", "I want the town"], ["sí", "yes"]], "note": "The same quiero you use for tacos. The town is masculine: el pueblo."},
+  {"build": "Tell them: yes, I want the town.", "show": "Sí, quiero el pueblo.", "ok": ["sí quiero el pueblo"], "x": ["la", "quiere"], "why": "Pueblo is masculine, so el.", "topic": "genero"},
+  {"c": "lupita", "s": "¡Un día vamos a ser la capital!", "e": "One day we're going to be the capital!", "m": "happy"},
+  {"n": "Everyone laughs. Then, one at a time, everyone stops laughing."},
+  {"c": "licenciado", "s": "Quiquiriquí.", "e": "Cock-a-doodle-doo. (Seconded.)", "m": "calm"},
+  {"p": "Mexico City has 9,216,407 people. We have 900, and I'm counting the rooster. So. Where do we start?"},
+  {"pay": 1} ] },
+ { id:"panaderia", es:"La panadería", en:"The bakery", name:"Bakery", price:120, people:600, bg:"panaderia", words:["pan", "charola"], blurb:"Order sweet bread and survive the tongs.", time:"day", lot:1, beats:[
+  {"n": "The bakery closed in 1994. There is still bread in the window. It is also from 1994."},
+  {"c": "meche", "s": "¡Por fin! Soy Meche. Hago el mejor pan de México.", "e": "Finally! I'm Meche. I make the best bread in Mexico.", "m": "happy"},
+  {"n": "She says it in the direction of Doña Chela's house, and louder than she needs to."},
+  {"p": "Nobody serves you in a Mexican bakery. You take a tray and tongs and choose for yourself. If you drop one, everybody will be very kind about it for years."},
+  {"teach": "At the bakery", "t": [["las charolas", "the trays"], ["las pinzas", "the tongs"], ["¿Dónde están …?", "Where are …?"]], "note": "Several trays, so están."},
+  {"build": "Ask where the trays are.", "show": "¿Dónde están las charolas?", "ok": ["dónde están las charolas", "las charolas dónde están"], "x": ["está", "los"], "why": "More than one, so están and las.", "topic": "plural"},
+  {"c": "meche", "s": "Ahí, con las pinzas.", "e": "There, with the tongs.", "m": "happy"},
+  {"n": "You lift a concha: a round sweet roll with a sugar shell. It is still warm. For a moment you have no problems."},
+  {"c": "meche", "s": "¿Cuántas conchas va a llevar?", "e": "How many conchas will you take?", "m": "happy"},
+  {"teach": "How many", "t": [["tres conchas", "three conchas"], ["nada más", "that's all: nothing more"]], "note": "Nada más is how you tell any shopkeeper you're done."},
+  {"build": "Say: three conchas, that's all.", "show": "Tres conchas, nada más.", "ok": ["tres conchas nada más"], "x": ["concha", "muchas"], "why": "Nada más closes the order.", "topic": "plural"},
+  {"n": "She puts four in the bag."},
+  {"ask": "You counted. That is four. What do you say?", "topic": "mexico", "opts": [{"s": "¡Gracias por el pilón!", "e": "Thanks for the extra!", "r": [{"n": "Her face changes completely. You are one of them now."}], "ok": 1}, {"s": "Son cuatro. Quiero tres.", "e": "There are four. I want three.", "r": [{"c": "meche", "s": "Es el pilón, joven.", "e": "It's the pilón, young one.", "m": "worry"}, {"p": "El pilón: a little something extra, free, so you'll come back. You don't argue with it. You say thank you."}], "soft": 1}], "loop": 1},
+  {"c": "meche", "s": "Dígale a Chela que mi pan es mejor.", "e": "Tell Chela that my bread is better.", "m": "cross"},
+  {"n": "You will not be telling her that."},
+  {"n": "By noon the smell has reached the next town. By evening, so has the news."},
+  {"pay": 120} ] },
+ { id:"salon", es:"El salón", en:"The salon", name:"Salon", price:200, people:1500, bg:"salon", words:["corte", "pelo"], blurb:"Get a haircut. Survive the gossip.", time:"day", lot:1, beats:[
+  {"n": "The salon has been open for an hour and already knows more than Don Beto."},
+  {"c": "yadira", "s": "¡Siéntate, mi amor! ¿Qué te hacemos?", "e": "Sit down, my love! What are we doing to you?", "m": "happy"},
+  {"p": "Relax. Mi amor is not a proposal. Stylists, market ladies and other people's aunts call everybody that."},
+  {"teach": "In the chair", "t": [["quiero un corte", "I want a haircut"], ["no muy corto", "not very short"]], "note": "Say the second part slowly and clearly."},
+  {"build": "Tell her: I want a haircut, not very short.", "show": "Quiero un corte, no muy corto.", "ok": ["quiero un corte no muy corto"], "x": ["corta", "quiere"], "why": "Un corte is masculine, so corto.", "topic": "genero"},
+  {"c": "yadira", "s": "Claro, claro. ¿Ya supiste el chisme?", "e": "Sure, sure. Did you hear the gossip?", "m": "happy"},
+  {"n": "The scissors speed up."},
+  {"c": "yadira", "s": "Toño está… bien.", "e": "Toño is… fine.", "m": "worry"},
+  {"n": "Every dryer in the room switches off."},
+  {"teach": "Listening properly", "t": [["¡No me digas!", "you don't say! Word for word: don't tell me!"], ["¿En serio?", "seriously?"]], "note": "In a salon, silence is an insult. ¡No me digas! means please, tell me everything."},
+  {"ask": "She is waiting for a reaction. The scissors are near your ear.", "topic": "mexico", "opts": [{"s": "¡No me digas!", "e": "You don't say!", "r": [{"n": "Correct. She is delighted. The scissors slow down."}], "ok": 1}, {"s": "¿En serio?", "e": "Seriously?", "r": [{"n": "She tells it again from the beginning, with voices."}], "ok": 1}, {"s": "No me interesa.", "e": "I'm not interested.", "r": [{"n": "The scissors stop. So does the music. You will be leaving with slightly less hair than planned."}]}]},
+  {"c": "yadira", "s": "¡List~! ¡Qué guap~!", "e": "Done! You look great!", "m": "happy"},
+  {"n": "You look in the mirror. You look like someone who owns a town.", "you": "happy"},
+  {"teach": "Loving things", "t": [["me encanta", "I love it: one thing"], ["me encantan", "I love them: several things"]], "note": "It works like gusta. Word for word, it enchants me."},
+  {"build": "One haircut. Tell her you love it.", "show": "¡Me encanta!", "ok": ["me encanta"], "x": ["encantan", "yo"], "why": "One haircut, so encanta.", "topic": "plural"},
+  {"p": "She can change your hair whenever you like now. It costs pesos and about forty minutes of other people's business."},
+  {"pay": 200} ] },
+ { id:"consultorio", es:"El consultorio", en:"The doctor's office", name:"Doctor", price:250, people:1500, bg:"consultorio", words:["cabeza", "medicina"], blurb:"Say what hurts. Toño goes first.", time:"day", lot:1, beats:[
+  {"n": "The new doctor arrives from Puebla with one suitcase. There is already a line outside. The line is Toño."},
+  {"c": "doctora", "s": "Buenos días. ¿Qué le duele?", "e": "Good morning. What hurts?", "m": "calm"},
+  {"c": "tono", "s": "Todo.", "e": "Everything.", "m": "sad"},
+  {"c": "doctora", "s": "¿Desde cuándo?", "e": "Since when?", "m": "calm"},
+  {"c": "tono", "s": "Desde 1987.", "e": "Since 1987.", "m": "sad"},
+  {"n": "She writes for a long time."},
+  {"teach": "What hurts", "t": [["me duele la cabeza", "my head hurts"], ["le duele la cabeza", "his, her or your head hurts (usted)"], ["me duelen los pies", "my feet hurt"]], "note": "Word for word, the head hurts me. One thing duele, several things duelen, and the body part takes el or la, not my."},
+  {"build": "Toño is too weak to go on. Tell her: his head hurts.", "show": "Le duele la cabeza.", "ok": ["le duele la cabeza", "la cabeza le duele"], "x": ["me", "duelen"], "why": "Le is to him. One head, so duele.", "topic": "plural"},
+  {"c": "doctora", "s": "¿Toma medicina?", "e": "Does he take any medicine?", "m": "calm"},
+  {"c": "tono", "s": "Catorce.", "e": "Fourteen.", "m": "happy"},
+  {"ask": "You have seen those bottles.", "topic": "mexico", "opts": [{"s": "Trece son miel.", "e": "Thirteen are honey.", "r": [{"n": "Toño looks at you the way people look at a sinking boat."}], "ok": 1}, {"s": "Toma mucha medicina.", "e": "He takes a lot of medicine.", "r": [{"p": "True, and no help to anyone. She needs facts."}], "soft": 1}], "loop": 1},
+  {"c": "doctora", "s": "Señor, usted está sano.", "e": "Sir, you are healthy.", "m": "calm"},
+  {"n": "Toño goes white. It is the worst news he has ever had."},
+  {"c": "tono", "s": "¿Cuánto tiempo me queda?", "e": "How much time do I have left?", "m": "sad"},
+  {"c": "doctora", "s": "Cuarenta años.", "e": "Forty years.", "m": "calm"},
+  {"c": "doctora", "s": "¿Y a usted? ¿Qué le duele?", "e": "And you? What hurts?", "m": "happy"},
+  {"build": "You have been walking all week. Tell her your feet hurt.", "show": "Me duelen los pies.", "ok": ["me duelen los pies", "los pies me duelen"], "x": ["duele", "mis"], "why": "Two feet, so duelen. Los, not mis.", "topic": "plural"},
+  {"c": "doctora", "s": "Usted construye un pueblo. Es normal.", "e": "You're building a town. It's normal.", "m": "happy"},
+  {"n": "People start arriving from places with worse doctors, and no Toño to test them on."},
+  {"pay": 250} ] },
+ { id:"vet", es:"La veterinaria", en:"The vet", name:"Vet", price:300, people:3000, bg:"veterinaria", words:["perro", "gato"], blurb:"The rooster denies being a patient. Adopt a pet.", time:"day", lot:1, beats:[
+  {"n": "The new vet is wonderful with animals, and allergic to all of them."},
+  {"c": "paco", "s": "Buenas… ¡achú!… tardes.", "e": "Good… achoo!… afternoon.", "m": "worry"},
+  {"teach": "When someone sneezes", "t": [["¡Salud!", "bless you! Word for word: health"]], "note": "It's also what you say when you raise a glass."},
+  {"ask": "What do you say to him?", "topic": "mexico", "opts": [{"s": "¡Salud!", "e": "Bless you!", "ok": 1}, {"s": "¡Provecho!", "e": "Enjoy your meal!", "r": [{"n": "He checks his mustache for food."}]}, {"s": "¡Aguas!", "e": "Watch out!", "r": [{"n": "He drops to the floor. He is very well trained."}]}], "loop": 1},
+  {"c": "paco", "s": "Gracias. ¿Quién es el paciente?", "e": "Thank you. Who is the patient?", "m": "happy"},
+  {"n": "El Licenciado is standing on the examination table. He would like it known that he is here to inspect the building."},
+  {"c": "licenciado", "s": "Quiquiriquí.", "e": "Cock-a-doodle-doo. (The lighting is poor.)", "m": "cross"},
+  {"c": "paco", "s": "Tiene que abrir el pico.", "e": "He has to open his beak.", "m": "worry"},
+  {"teach": "Telling someone to open up", "t": [["abra el pico", "open your beak (usted)"], ["abre el pico", "open your beak (tú)"]], "note": "One letter decides whether he does it."},
+  {"build": "Ask him: Licenciado, open your beak, please.", "show": "Licenciado, abra el pico, por favor.", "ok": ["licenciado abra el pico por favor", "por favor licenciado abra el pico"], "x": ["abre", "la"], "why": "Abra is the usted command. You remember the tie.", "topic": "usted"},
+  {"n": "He opens it one centimeter. It is understood that this is a favor."},
+  {"c": "paco", "s": "Está sano. Un poco orgulloso.", "e": "He's healthy. A little proud.", "m": "happy"},
+  {"c": "paco", "s": "¿Quiere adoptar un animal?", "e": "Do you want to adopt an animal?", "m": "happy"},
+  {"teach": "Four candidates", "t": [["el perro", "the dog"], ["el gato", "the cat"], ["el guajolote", "the turkey"], ["el ajolote", "the axolotl"]], "note": "Guajolote and ajolote come from Nahuatl, like aguacate and elote. Elsewhere a turkey is a pavo."},
+  {"ask": "They are all looking at you. The turkey is looking hardest.", "topic": "genero", "opts": [{"s": "Quiero adoptar un perro.", "e": "I want to adopt a dog.", "r": [{"me": {"pet": "perro"}}], "ok": 1}, {"s": "Quiero adoptar un gato.", "e": "I want to adopt a cat.", "r": [{"me": {"pet": "gato"}}], "ok": 1}, {"s": "Quiero adoptar un guajolote.", "e": "I want to adopt a turkey.", "r": [{"me": {"pet": "guajolote"}}], "ok": 1}, {"s": "Quiero adoptar un ajolote.", "e": "I want to adopt an axolotl.", "r": [{"me": {"pet": "ajolote"}}], "ok": 1}]},
+  {"c": "paco", "s": "¿Cómo se llama?", "e": "What is its name?", "m": "happy"},
+  {"ask": "Se llama … means its name is …", "topic": "mexico", "opts": [{"s": "Se llama Taco.", "e": "Its name is Taco.", "r": [{"me": {"petName": "Taco"}}], "ok": 1}, {"s": "Se llama Frijol.", "e": "Its name is Bean.", "r": [{"me": {"petName": "Frijol"}}], "ok": 1}, {"s": "Se llama Señor Pérez.", "e": "Its name is Mr. Pérez.", "r": [{"me": {"petName": "Señor Pérez"}}], "ok": 1}]},
+  {"n": "You leave with a pet, a form in triplicate, and a rooster who insists on walking behind you, not with you.", "you": "happy"},
+  {"c": "paco", "s": "¡Achú!", "e": "Achoo!", "m": "happy"},
+  {"pay": 300} ] },
+ { id:"restaurante", es:"La fonda", en:"The restaurant", name:"Restaurant", price:350, people:6000, bg:"fonda", words:["mesa", "sopa"], blurb:"Order lunch. Do not believe \"it isn't spicy\".", time:"day", lot:1, beats:[
+  {"n": "Doña Chela agrees to open a restaurant on one condition: she decides what people eat."},
+  {"c": "diego", "s": "Buenas tardes. ¿Mesa para cuántos?", "e": "Good afternoon. Table for how many?", "m": "happy"},
+  {"n": "The waiter is ten years old and standing on a crate."},
+  {"teach": "Getting a table", "t": [["una mesa", "a table"], ["para dos", "for two"]], "note": "You and Chispa. She doesn't eat. She judges."},
+  {"build": "Ask for a table for two, please.", "show": "Una mesa para dos, por favor.", "ok": ["una mesa para dos por favor", "por favor una mesa para dos"], "x": ["un", "somos"], "why": "Mesa is feminine, so una.", "topic": "genero"},
+  {"c": "diego", "s": "Hay sopa, arroz y mole.", "e": "There's soup, rice and mole.", "m": "happy"},
+  {"teach": "Asking for advice", "t": [["¿Qué me recomiendas?", "what do you recommend? (tú)"], ["¿Qué me recomienda?", "what do you recommend? (usted)"]], "note": "Your waiter is ten."},
+  {"build": "Ask him what he recommends.", "show": "¿Qué me recomiendas?", "ok": ["qué me recomiendas"], "x": ["recomienda", "yo"], "why": "He is a child, so tú: recomiendas.", "topic": "usted"},
+  {"c": "diego", "s": "El mole. Mi abuela nos está viendo.", "e": "The mole. My grandmother is watching us.", "m": "worry"},
+  {"teach": "The big question", "t": [["¿Pica?", "is it spicy?"], ["no pica", "it isn't spicy"]], "note": "Picar is to sting. Ask first. Then decide whether to believe the answer."},
+  {"c": "diego", "s": "No pica.", "e": "It isn't spicy.", "m": "calm"},
+  {"n": "Everyone in the room suddenly finds the floor interesting."},
+  {"n": "You take a bite. You can hear colors.", "you": "sad"},
+  {"ask": "Say something. Quickly.", "topic": "mexico", "opts": [{"s": "Una tortilla, por favor.", "e": "A tortilla, please.", "r": [{"n": "Yes. Tortilla, salt, lime. The room nods. You will live."}], "ok": 1}, {"s": "Agua, por favor.", "e": "Water, please.", "r": [{"n": "Water moves it around. Everyone learns this exactly once."}], "soft": 1}, {"s": "¡Qué rico!", "e": "How delicious!", "r": [{"n": "You are weeping. Doña Chela has never been so proud."}], "soft": 1}], "loop": 1},
+  {"p": "Now notice something. Nobody has brought the check, and nobody will. Here it's rude to hurry a guest out. You stay, you talk, and when you're ready, you ask."},
+  {"build": "Ask for the check, please.", "show": "La cuenta, por favor.", "ok": ["la cuenta por favor", "por favor la cuenta"], "x": ["el", "cuento"], "why": "La cuenta is the check here, and an account at the bank.", "topic": "genero", "tip": "La cuenta: the check."},
+  {"c": "chela", "s": "La casa invita.", "e": "The house is treating you.", "m": "happy"},
+  {"n": "It's on the house. By Sunday there is a line around the block, and every person in it has been told that it isn't spicy."},
+  {"pay": 350} ] },
+ { id:"banco", es:"El banco", en:"The bank", name:"Bank", price:400, people:4000, bg:"banco", words:["banco", "firma"], blurb:"Open an account. Meet the management.", time:"day", lot:1, beats:[
+  {"n": "Every serious town has a bank. Yours is serious, up to a point."},
+  {"c": "licenciado", "s": "Quiquiriquí.", "e": "Cock-a-doodle-doo. (He is the manager.)", "m": "calm"},
+  {"c": "paloma", "s": "Buenos días. ¿En qué le puedo ayudar?", "e": "Good morning. How can I help you?", "m": "calm"},
+  {"p": "The manager is a rooster. The teller is a pigeon. She has perfect diction and I would like us all to stay professional."},
+  {"teach": "Very polite at the bank", "t": [["quisiera", "I would like: softer than quiero"], ["abrir", "to open"], ["una cuenta", "an account. In a restaurant, the check"]], "note": "Quisiera is for banks, offices and anyone in a tie."},
+  {"build": "Tell her: I would like to open an account.", "show": "Quisiera abrir una cuenta.", "ok": ["quisiera abrir una cuenta"], "x": ["quiere", "un"], "why": "After quisiera, the second verb stays whole: abrir.", "topic": "verbo"},
+  {"c": "paloma", "s": "¿Trae identificación?", "e": "Did you bring identification?", "m": "calm"},
+  {"ask": "She holds out one wing.", "topic": "mexico", "opts": [{"s": "Sí, aquí tiene.", "e": "Yes, here you go.", "ok": 1}, {"s": "Sí, soy yo.", "e": "Yes, it's me.", "r": [{"c": "paloma", "s": "Eso dicen todos.", "e": "That's what they all say.", "m": "cross"}], "soft": 1}, {"s": "No traigo.", "e": "I don't have it on me.", "r": [{"c": "paloma", "s": "Qué sorpresa.", "e": "What a surprise.", "m": "cross"}, {"n": "It is in your hand."}], "soft": 1}], "loop": 1},
+  {"c": "paloma", "s": "Firme aquí, aquí y aquí.", "e": "Sign here, here and here.", "m": "calm"},
+  {"n": "You sign eleven times. The twelfth page is a drawing of a chicken. The manager watches you closely. You sign it."},
+  {"c": "paloma", "s": "¿Cuánto va a depositar?", "e": "How much are you going to deposit?", "m": "calm"},
+  {"teach": "Putting money in", "t": [["voy a depositar", "I'm going to deposit"], ["cien pesos", "a hundred pesos"]], "note": "Exactly 100 is cien. Ciento only appears with more after it: ciento diez."},
+  {"build": "Tell her: I'm going to deposit a hundred pesos.", "show": "Voy a depositar cien pesos.", "ok": ["voy a depositar cien pesos"], "x": ["va", "ciento"], "why": "Voy a plus the whole verb. Exactly 100 is cien.", "topic": "verbo"},
+  {"c": "licenciado", "s": "Quiquiriquí.", "e": "Cock-a-doodle-doo. (Approved.)", "m": "calm"},
+  {"p": "Your savings are now in the care of two birds. This is how capitals begin."},
+  {"n": "Word gets out that there is a bank where nobody has ever been shouted at. Four thousand people move in."},
+  {"pay": 400} ] },
+ { id:"policia", es:"La policía", en:"The police station", name:"Police station", price:500, people:5000, bg:"policia", words:["policia", "ayuda"], blurb:"Report a crime. Please. He is desperate.", time:"day", lot:1, beats:[
+  {"n": "San Jacinto now has a police station, one officer, and no crime. The officer is taking it badly."},
+  {"c": "ramirez", "s": "¿Un crimen? ¿Es un crimen?", "e": "A crime? Is it a crime?", "m": "happy"},
+  {"teach": "Reporting something", "t": [["perdí", "I lost"], ["mi celular", "my cell phone"], ["me robaron", "I was robbed: they robbed me"]], "note": "Learn both. They lead to very different afternoons."},
+  {"build": "Tell him: I lost my cell phone.", "show": "Perdí mi celular.", "ok": ["perdí mi celular"], "x": ["pierdo", "me"], "why": "Perdí is I lost, over and done.", "topic": "verbo"},
+  {"c": "ramirez", "s": "¿Perdió? ¿No le robaron?", "e": "You lost it? You weren't robbed?", "m": "sad"},
+  {"c": "ramirez", "s": "¿Cómo es?", "e": "What does it look like?", "m": "calm"},
+  {"p": "¿Cómo es? asks for a description. ¿Cómo está? would ask how the phone is feeling."},
+  {"teach": "Describing a thing", "t": [["es negro", "it's black"], ["es pequeño", "it's small"], ["y", "and"]], "note": "What something is like uses es."},
+  {"build": "Describe it: it's black and small.", "show": "Es negro y pequeño.", "ok": ["es negro y pequeño", "es pequeño y negro"], "x": ["está", "negra"], "why": "Celular is masculine, and a description uses ser.", "topic": "serestar"},
+  {"c": "ramirez", "s": "¿Dónde estaba usted a las tres?", "e": "Where were you at three?", "m": "cross"},
+  {"n": "You remind him that you are the one reporting it."},
+  {"ask": "He keeps his pen ready.", "topic": "serestar", "opts": [{"s": "En la fonda.", "e": "At the restaurant.", "r": [{"n": "He writes it down in capital letters and underlines it twice."}], "ok": 1}, {"s": "¿Soy sospechos~?", "e": "Am I a suspect?", "r": [{"c": "ramirez", "s": "¡Ojalá!", "e": "If only!", "m": "happy"}], "soft": 1}], "loop": 1},
+  {"n": "Your pocket starts to ring."},
+  {"c": "ramirez", "s": "Caso cerrado.", "e": "Case closed.", "m": "sad"},
+  {"p": "Joking aside, learn this one. In Mexico the emergency number is 911, and these words matter."},
+  {"teach": "For a real emergency", "t": [["¡Ayuda!", "help!"], ["llame a la policía", "call the police (usted)"], ["es una emergencia", "it's an emergency"]], "note": "Say them out loud now, so they're there if you ever need them."},
+  {"build": "Practice it: call the police!", "show": "¡Llame a la policía!", "ok": ["llame a la policía"], "x": ["llama", "al"], "why": "Llame is the usted command. Policía is feminine: a la.", "topic": "al"},
+  {"c": "ramirez", "s": "¡Estoy aquí! ¡Estoy aquí!", "e": "I'm here! I'm here!", "m": "happy"},
+  {"n": "It is the best day of his career. Word spreads that San Jacinto is so safe, the police have to be cheered up."},
+  {"pay": 500} ] },
+ { id:"ofrenda", es:"Día de Muertos", en:"The night the dead come home", name:"Day of the Dead", price:300, people:8000, bg:"ofrenda", words:["vela", "flor"], blurb:"A festival. Bring flowers, food and a photograph.", time:"night", lot:1, need:["panaderia", "restaurante"], event:1, beats:[
+  {"n": "Late October. Overnight, the market turns orange."},
+  {"p": "Día de Muertos, the first and second of November. It isn't Halloween, and it isn't a sad day. The dead come home to visit, so you put out flowers to show them the way, and you cook."},
+  {"c": "chela", "s": "Vamos a poner la ofrenda.", "e": "We're going to set up the ofrenda.", "m": "calm"},
+  {"teach": "Building an ofrenda", "t": [["las flores", "the flowers: orange cempasúchil"], ["las velas", "the candles"], ["pongo", "I put"], ["aquí", "here"]], "note": "An ofrenda is a table for someone who is coming a long way."},
+  {"build": "Help her. Say: I put the flowers here.", "show": "Pongo las flores aquí.", "ok": ["pongo las flores aquí", "aquí pongo las flores"], "x": ["pone", "los"], "why": "Pongo is I put. Flores is feminine: las.", "topic": "verbo"},
+  {"c": "chela", "s": "Su comida favorita, también.", "e": "Their favorite food, too.", "m": "happy"},
+  {"n": "Every family brings a photograph and a plate. Meche brings pan de muerto and, for once, makes no announcement about it."},
+  {"c": "beto", "s": "Esta es la foto de Ricardo.", "e": "This is Ricardo's photo.", "m": "sad"},
+  {"n": "It is a photograph of an avocado. Nobody laughs. Don Beto lights the candle himself."},
+  {"c": "tono", "s": "Este es mi lugar.", "e": "This is my spot.", "m": "happy"},
+  {"n": "Toño has reserved a space with his own portrait and a small sign: <b lang='es'>POR SI ACASO</b>. Just in case."},
+  {"teach": "Missing someone", "t": [["extraño a …", "I miss …"], ["¿A quién extrañas?", "who do you miss? (tú)"]], "note": "The same little a as in quiero a. Spanish puts it before people we care about."},
+  {"c": "chela", "s": "¿A quién extrañas?", "e": "Who do you miss?", "m": "calm"},
+  {"ask": "She means it. Any answer is a good one.", "topic": "mexico", "opts": [{"s": "A alguien de mi familia.", "e": "Someone in my family.", "r": [{"n": "She moves two plates and makes room. Aquí, she says. Here."}], "ok": 1}, {"s": "A alguien especial.", "e": "Someone special.", "r": [{"n": "She doesn't ask who. She gives you a candle."}], "ok": 1}, {"s": "A nadie, por ahora.", "e": "Nobody, for now.", "r": [{"n": "Qué suerte, she says, and squeezes your hand. How lucky."}], "ok": 1}]},
+  {"n": "When everyone has gone to look at the lights, she takes a small frame out of her apron. There is no picture in it."},
+  {"c": "chela", "s": "No sé si está vivo.", "e": "I don't know if he is alive.", "m": "sad"},
+  {"teach": "Offering", "t": [["podemos", "we can"], ["buscarlo", "look for him"]], "note": "The -lo on the end is him."},
+  {"build": "Tell her: we can look for him.", "show": "Podemos buscarlo.", "ok": ["podemos buscarlo"], "x": ["puedo", "la"], "why": "Podemos is we can.", "topic": "verbo"},
+  {"n": "She puts the empty frame on the table, among the others, and leaves the candle burning. Eight thousand people come to see the lights that night. Many of them never go home."},
+  {"pay": 300} ] },
+ { id:"rival", es:"Santa Rita", en:"The town next door is jealous", name:"Rival: Santa Rita", price:0, people:3000, bg:"calle", words:["iglesia", "mejor"], blurb:"Their mayor is visiting. He is being very polite about it.", time:"day", lot:1, minPop:10000, event:1, beats:[
+  {"n": "A black car stops in front of the bakery. A man in a sash gets out and looks at your town the way people look at somebody else's soup."},
+  {"c": "fermin", "s": "Soy el alcalde de Santa Rita.", "e": "I'm the mayor of Santa Rita.", "m": "calm"},
+  {"c": "fermin", "s": "Qué pueblito tan… bonito.", "e": "What a… pretty little town.", "m": "happy"},
+  {"p": "Pueblito. Did you hear that? The same -ito Doña Chela uses for love, he just used as a knife. This is a duel. Whoever stops being polite first loses."},
+  {"teach": "Comparing", "t": [["más grande que", "bigger than"], ["mejor que", "better than"], ["su pan", "your bread (usted)"]], "note": "Más … que does it all, except mejor, which is already better."},
+  {"c": "fermin", "s": "Mi iglesia es más grande que su iglesia.", "e": "My church is … than your church.", "m": "happy", "hide": 1},
+  {"ask": "What did he just claim?", "topic": "mexico", "opts": [{"s": "His church is bigger", "r": [{"p": "Más grande que: bigger than. Smile. Always smile."}], "ok": 1}, {"s": "His church is older", "r": [{"p": "That would be más vieja que. Listen for grande."}]}, {"s": "His church is better", "r": [{"p": "He'd have said mejor. He didn't dare."}]}], "plain": 1, "loop": 1},
+  {"n": "Behind you, Meche has come out of the bakery. She is holding a rolling pin, quite relaxed."},
+  {"build": "Answer him: our bread is better than your bread.", "show": "Nuestro pan es mejor que su pan.", "ok": ["nuestro pan es mejor que su pan"], "x": ["más", "está"], "why": "Mejor already means better, so no más.", "topic": "serestar", "tip": "Nuestro: our. Mejor que: better than."},
+  {"c": "meche", "s": "¡Por fin!", "e": "Finally!", "m": "happy"},
+  {"c": "fermin", "s": "Mi pueblo es más tranquilo que su pueblo.", "e": "My town is quieter than your town.", "m": "cross"},
+  {"ask": "Choose your most courteous weapon.", "topic": "mexico", "opts": [{"s": "Sí, no hay gente.", "e": "Yes, there's nobody there.", "r": [{"n": "Somewhere in the crowd, a person whistles."}], "ok": 1}, {"s": "Su pueblo es muy feo.", "e": "Your town is very ugly.", "r": [{"p": "Too direct. You just lost the duel and won the argument. Try again, with sugar."}]}], "loop": 1},
+  {"c": "fermin", "s": "¿Y por qué tiene corbata el gallo?", "e": "And why is the rooster wearing a tie?", "m": "cross"},
+  {"n": "All of San Jacinto stops breathing. A plate breaks. Nobody mentions it. NOBODY mentions it."},
+  {"c": "licenciado", "s": "…", "e": "He looks at the mayor for eleven seconds.", "m": "cross"},
+  {"c": "paloma", "s": "Qué falta de respeto.", "e": "What a lack of respect.", "m": "cross"},
+  {"c": "fermin", "s": "Perdón, Licenciado.", "e": "I beg your pardon, sir.", "m": "sad"},
+  {"n": "The duel is over. The mayor stands there for a while, turning his hat around in his hands."},
+  {"c": "fermin", "s": "¿Hay casas en venta?", "e": "Are there houses for sale?", "m": "worry"},
+  {"n": "Three thousand people move from Santa Rita to San Jacinto. One of them used to be the mayor. He's very happy here. He's in charge of the traffic light."},
+  {"pay": 0} ] }
+];
+const START_POP = 900, STAYERS = 12, CAPITAL = 9216407; // Mexico City: INEGI, Encuesta Intercensal 2025
+const MILESTONES = [[1500,'get on the map'],[3000,'get its own exit sign'],[6000,'make the next town nervous'],[10000,'be mentioned on the radio, by name'],[25000,'need a second traffic light'],[50000,'worry the state capital'],[CAPITAL,'be the largest city in Mexico']];
+
+// Your own look. Basics are free; the rest is bought around town, in Spanish. In dialogue, ~ becomes o or a to match the player.
+const SKINS = ['#f3d3b8', '#e0ac83', '#c98d62', '#a9714a', '#7f4f33', '#5b3623'], TOPS = ['#d4006f', '#00857a', '#1f6fb2', '#ffb81c', '#7b3fc4', '#f6f1e4'];
+const HAIRS = { corto:'Short', rapado:'Buzz cut', largo:'Long', rizado:'Curly', chongo:'Bun', copete:'Quiff', trenzas:'Braids', mohawk:'Mohawk' };
+const COLORS = { negro:'#1c1214', cafe:'#4a2a1c', castano:'#8a5230', gris:'#a9a3ad', rubio:'#e3b04b', rosa:'#f0569c', azul:'#1fa3b8' };
+const PETS = { perro:'dog', gato:'cat', guajolote:'turkey', ajolote:'axolotl' };
+const WEAR = { gorra:'Cap', lentes:'Round glasses', paliacate:'Bandana', aretes:'Earrings' };
+// at: where you buy it    set: what changes on you
+const MINE = [
+  { id:'h_copete', at:'salon', es:'un copete', en:'a quiff', price:50, x:['una', 'quiere'], set:{ hair:'copete' } },
+  { id:'h_trenzas', at:'salon', es:'unas trenzas', en:'braids', price:60, x:['unos', 'quiere'], set:{ hair:'trenzas' } },
+  { id:'h_mohawk', at:'salon', es:'un mohawk', en:'a mohawk', price:80, x:['una', 'quiere'], set:{ hair:'mohawk' } },
+  { id:'c_rubio', at:'salon', es:'el pelo rubio', en:'blonde hair', price:50, x:['rubia', 'quiere'], set:{ color:'rubio' } },
+  { id:'c_rosa', at:'salon', es:'el pelo rosa', en:'pink hair', price:60, x:['la', 'quiere'], set:{ color:'rosa' } },
+  { id:'c_azul', at:'salon', es:'el pelo azul', en:'blue hair', price:60, x:['la', 'quiere'], set:{ color:'azul' } },
+  { id:'w_gorra', at:'puesto', es:'una gorra', en:'a cap', price:50, x:['un', 'quiere'], set:{ wear:'gorra' } },
+  { id:'w_paliacate', at:'puesto', es:'un paliacate', en:'a bandana', price:50, x:['una', 'quiere'], set:{ wear:'paliacate' } },
+  { id:'w_aretes', at:'puesto', es:'unos aretes', en:'earrings', price:60, x:['unas', 'quiere'], set:{ wear:'aretes' } },
+  { id:'w_lentes', at:'puesto', es:'unos lentes', en:'glasses', price:60, x:['unas', 'quiere'], set:{ wear:'lentes' } },
+  ...Object.entries({ perro:'a dog', gato:'a cat', guajolote:'a turkey', ajolote:'an axolotl' }).map(([k, en]) => ({ id:'p_' + k, at:'vet', es:'un ' + k, en, price:80, x:['una', 'quiere'], set:{ pet:k } }))
+];
+const PLACE = {
+  salon: { es:'El salón', c:'yadira', hi:['¡Hola, mi amor! ¿Qué te hacemos hoy?', 'Hello, my love! What are we doing today?'], end:['¡Qué guap~!', 'You look great!'], after:'It takes forty minutes. You now know everything about the baker\'s cousin.' },
+  puesto: { es:'El puesto', c:'beto', hi:['¡Pásele! ¿Qué va a llevar?', 'Come in! What will you have?'], end:['¡Qué elegante!', 'How elegant!'], after:'He holds up a mirror. He is looking at himself in it, but you can see a bit of you.' },
+  vet: { es:'La veterinaria', c:'paco', hi:['¡Hola! ¿Quiere adoptar?', 'Hello! Do you want to adopt?'], end:['¡Achú!', 'Achoo!'], after:'You go home with company.' }
+};
+function errand(i) {
+  const p = PLACE[i.at];
+  return { id:'compra', es:p.es, en:i.en, bg:i.at === 'vet' ? 'veterinaria' : i.at, time:'day', shop:i, mine:1, words:[], beats:[
+    { c:p.c, s:p.hi[0], e:p.hi[1], m:'happy' },
+    { teach:'What to ask for', t:[['quiero', 'I want'], [i.es, i.en], ['por favor', 'please']], note:'Same pattern every time. That is the point: soon you will not have to think about it.' },
+    { build:`Ask for ${i.en}, please.`, show:`Quiero ${i.es}, por favor.`, ok:[`quiero ${i.es} por favor`, `por favor quiero ${i.es}`], x:i.x, why:'Quiero is I want. The little word in front has to match the thing.', topic:'genero' },
+    { c:p.c, s:`Son ${NUMS[i.price]} pesos.`, e:'That will be … pesos.', m:'happy', hide:1 },
+    { teach:'The price', t:[i.price - 10, i.price, i.price + 10].map(n => [NUMS[n], String(n)]), note:'Which one did you hear?' },
+    { ask:'How much do you pay?', plain:1, loop:1, topic:'mexico', opts:[i.price, i.price - 10, i.price + 10].map((n, k) => k ? { s:'$' + n, r:[{ p:`${NUMS[n][0].toUpperCase() + NUMS[n].slice(1)} is ${n}. Listen for ${NUMS[i.price]}: ${i.price}.` }] } : { s:'$' + n, ok:1 }) },
+    { pay:i.price }, { n:p.after, you:'happy' }, { c:p.c, s:p.end[0], e:p.end[1], m:'happy' } ] };
+}
+
 // Doña Chela's extra questions. She picks the topics where you slip most.
 const PROBES = [
   { topic:'serestar', q:'Set the rumor straight: Toño isn\'t bad, he…', o:['está enfermo','es enfermo','tiene enfermo'], why:'Being sick is a condition: estar.' },
@@ -369,5 +641,5 @@ const PROBES = [
 const RANKS = [ ['Turista',0,'Just off the bus'], ['Visitante',10,'People nod at you'], ['Marchante',30,'Vendors know your order'], ['Compa',60,'You are in on the jokes'], ['Paisa',100,'They forget you are not from here'], ['Leyenda',150,'They tell stories about you'] ];
 
 // Tap-a-word meanings for everything the characters say
-const GLOSS = { buenas:'good',tardes:'afternoon',quién:'who',es:'is (ser: what something is)',usted:'you, respectful',mucho:'much, a lot',gusto:'pleasure',soy:'I am (ser)',doña:'respectful title before a first name',don:'respectful title before a first name',chela:'her name',ay:'oh!',la:'the (feminine)',las:'the (feminine, plural)',el:'the (masculine)',los:'the (masculine, plural)',campana:'bell',no:'no, not',está:'is (estar: how or where something is)',estás:'you are (estar, with tú)',somos:'we are (ser)',amigos:'friends',qué:'what',onda:'wave; ¿qué onda? is "what\'s up?"',joven:'young person',estoy:'I am (estar)',bien:'well, all right',fiesta:'party, town festival',a:'at, to',ocho:'eight',sin:'without',hay:'there is, there are',gracias:'thank you',beto:'his name',sabe:'knows',todo:'everything',en:'in, on, at',su:'his, her, your',puesto:'stall',pásele:'come on in',va:'go, goes; va a: going to',llevar:'to take, to buy',claro:'of course',que:'that',sí:'yes',son:'are; for prices, "it comes to"',veinte:'20',pesos:'pesos',doce:'12',sé:'I know',pero:'but',toño:'his name',malo:'depends on the verb: es malo or está malo. Which did he say?',ahorita:'now, soon or never',vengo:"I'm coming (back)",todavía:'still',aquí:'here',mmm:'hmm',cinco:'five',hola:'hi',diego:'his name',mi:'my',abuela:'grandmother',sigue:'keep going',derecho:'straight ahead',dos:'two',cuadras:'blocks',luego:'then',izquierda:'left',casa:'house',derecha:'right',enfermo:'sick',yo:'I',esta:'this',nota:'note',de:'of, from',para:'for',hermana:'sister',lupita:'her name',con:'with',papá:'dad (el papá)',puebla:'a big city, two hours away',papas:'potatoes',uy:'oof',están:'are (estar)',camión:'a big vehicle. Which one depends on the country',cerca:'near',corra:'run!',dónde:'where',tiene:'have, has',cambio:'change (money)',ahí:'there',súbale:'hop on',por:'for; ¿por qué? is "why?"',manches:'no manches: "no way!" (casual)',ayúdeme:'help me',rota:'broken (feminine)',estar:'to be',muy:'very',enojada:'angry (a woman)',vamos:'we go, let\'s go',plaza:'main square',y:'and',culpa:'fault',entonces:'then, so',perdón:'sorry',ven:'come (to a friend or child)',niño:'boy, child',o:'or',nuestra:'our',ya:'now, already',mejor:'better',háblame:'talk to me',tú:'you, friendly',oigan:'hey, everyone',algo:'something',mucha:'a lot',siéntate:'sit down (tú)',favor:'favor; por favor is please',oaxaca:'a city in the south, famous for its mole',quieres:'you want (tú)',mole:'a rich sauce of chiles, spices and often chocolate',poquito:'tiny bit',amable:'kind',mío:'mine',músico:'musician',llegó:'arrived',silencio:'silence',hablar:'to speak',usó:'you used (usted)',conmigo:'with me',dijo:'you said (usted)',lloré:'I cried',poco:'a little',esperó:'you waited (usted)',minutos:'minutes',raro:'strange',buena:'good',idea:'idea',dice:'says',lavar:'to wash',platos:'plates',todos:'all of them',mañana:'tomorrow',desayuno:'breakfast',lo:'it',vi:'I saw',paloma:'pigeon',nadie:'nobody',preguntó:'asked',quiere:'wants. With a and a person, loves',le:'to him, to her',corbata:'tie',tengo:'I have',roja:'red',azul:'blue',funeral:'funeral',morado:'purple',torre:'tower',necesito:'I need',comió:'you ate (with usted)',comiste:'you ate (with tú)',pregunte:'ask!',este:'this',ricardo:'his name. The avocado',listo:'clever or ready. The verb decides',nada:'nothing',quiquiriquí:'cock-a-doodle-doo',licenciado:'a title for someone with a degree',permiso:'permission',fin:'end',puedo:'I can',más:'more, any more',adiós:'goodbye',mundo:'world',cruel:'cruel',llama:'(se llama) is called',relámpago:'lightning',media:'half',hora:'hour',se:'a small word for things that happen by themselves',me:'to me',cayó:'it fell. Who dropped it? Think about the small words',quería:'I wanted',una:'a (feminine)',bonita:'pretty, beautiful',cosas:'things',caen:'(se caen) fall',tarde:'late',padre:'here: cool, great',suena:'it sounds',ahora:'now',un:'a (masculine)',boleto:'ticket' };
-if (typeof module !== 'undefined') module.exports = { SLIPS, CAST, SCENES, PROBES, GLOSS, RANKS, TIPS, TILE, PEOPLE, SECRETS };
+const GLOSS = { buenas:'good',tardes:'afternoon',quién:'who',es:'is (ser: what something is)',usted:'you, respectful',mucho:'much, a lot',gusto:'pleasure',soy:'I am (ser)',doña:'respectful title before a first name',don:'respectful title before a first name',chela:'her name',ay:'oh!',la:'the (feminine)',las:'the (feminine, plural)',el:'the (masculine)',los:'the (masculine, plural)',campana:'bell',no:'no, not',está:'is (estar: how or where something is)',estás:'you are (estar, with tú)',somos:'we are (ser)',amigos:'friends',qué:'what',onda:'wave; ¿qué onda? is "what\'s up?"',joven:'young person',estoy:'I am (estar)',bien:'well, all right',fiesta:'party, town festival',a:'at, to',ocho:'eight',sin:'without',hay:'there is, there are',gracias:'thank you',beto:'his name',sabe:'knows',todo:'everything',en:'in, on, at',su:'his, her, your',puesto:'stall',pásele:'come on in',va:'go, goes; va a: going to',llevar:'to take, to buy',claro:'of course',que:'that',sí:'yes',son:'are; for prices, "it comes to"',veinte:'20',pesos:'pesos',doce:'12',sé:'I know',pero:'but',toño:'his name',malo:'depends on the verb: es malo or está malo. Which did he say?',ahorita:'now, soon or never',vengo:"I'm coming (back)",todavía:'still',aquí:'here',mmm:'hmm',cinco:'five',hola:'hi',diego:'his name',mi:'my',abuela:'grandmother',sigue:'keep going',derecho:'straight ahead',dos:'two',cuadras:'blocks',luego:'then',izquierda:'left',casa:'house',derecha:'right',enfermo:'sick',yo:'I',esta:'this',nota:'note',de:'of, from',para:'for',hermana:'sister',lupita:'her name',con:'with',papá:'dad (el papá)',puebla:'a big city, two hours away',papas:'potatoes',uy:'oof',están:'are (estar)',camión:'a big vehicle. Which one depends on the country',cerca:'near',corra:'run!',dónde:'where',tiene:'have, has',cambio:'change (money)',ahí:'there',súbale:'hop on',por:'for; ¿por qué? is "why?"',manches:'no manches: "no way!" (casual)',ayúdeme:'help me',rota:'broken (feminine)',estar:'to be',muy:'very',enojada:'angry (a woman)',vamos:'we go, let\'s go',plaza:'main square',y:'and',culpa:'fault',entonces:'then, so',perdón:'sorry',ven:'come (to a friend or child)',niño:'boy, child',o:'or',nuestra:'our',ya:'now, already',mejor:'better',háblame:'talk to me',tú:'you, friendly',oigan:'hey, everyone',algo:'something',mucha:'a lot',amor:'love',te:'you, to you',hacemos:'we do',supiste:'you found out (tú)',chisme:'gossip',guapo:'good-looking (a man)',guapa:'good-looking (a woman)',lista:'ready, or clever. The verb decides',achú:'achoo',paciente:'patient',abrir:'to open',pico:'beak',orgulloso:'proud',adoptar:'to adopt',animal:'animal',cómo:'how',cuántos:'how many',mesa:'table',sopa:'soup',arroz:'rice',nos:'us',viendo:'seeing; nos está viendo is watching us',pica:'it stings, it is spicy',invita:'invites, treats',crimen:'crime',perdió:'you lost (usted)',robaron:'they robbed',estaba:'you were, he or she was',tres:'three',ojalá:'if only, I hope so',caso:'case',cerrado:'closed',poner:'to put, to set up',ofrenda:'a table of gifts for the dead',comida:'food',favorita:'favorite',también:'also',foto:'photo',lugar:'place',quién:'who',extrañas:'you miss (tú)',si:'if',vivo:'alive',alcalde:'mayor',santa:'saint',rita:'a name',pueblito:'little town',tan:'so',iglesia:'church',grande:'big',tranquilo:'quiet, calm',falta:'lack',respeto:'respect',gallo:'rooster',casas:'houses',elegante:'elegant',hoy:'today',pueblo:'town, village',peso:'peso',venta:'sale; en venta is for sale',cuesta:'it costs',día:'day',días:'days; buenos días is good morning',buenos:'good',ser:'to be',capital:'capital',meche:'her name',hago:'I make',pan:'bread',méxico:'Mexico',pinzas:'tongs',cuántas:'how many',conchas:'round sweet rolls with a sugar shell',joven:'young person',pilón:'a little extra, free',dígale:'tell him or her',duele:'hurts',desde:'since',cuándo:'when',toma:'takes',medicina:'medicine',catorce:'14',señor:'sir',sano:'healthy',cuánto:'how much',tiempo:'time',queda:'is left',años:'years',construye:'you build, you are building',normal:'normal',ayudar:'to help',puede:'can',trae:'do you have with you',identificación:'ID',eso:'that',dicen:'they say',sorpresa:'surprise',firme:'sign (usted)',depositar:'to deposit',rompo:'I break',sufro:'I suffer',calientito:'nice and warm',más:'more',rápida:'fast',bonito:'pretty',pisar:'to step on',brilla:'shines',decir:'to say',menos:'less',ahora:'now',cuarenta:'40',cincuenta:'50',sesenta:'60',setenta:'70',ochenta:'80',noventa:'90',treinta:'30',cien:'100',ciento:'100, before another number',doscientos:'200',trescientos:'300',cuatrocientos:'400',mí:'me',diez:'10',siéntate:'sit down (tú)',favor:'favor; por favor is please',oaxaca:'a city in the south, famous for its mole',quieres:'you want (tú)',mole:'a rich sauce of chiles, spices and often chocolate',poquito:'tiny bit',amable:'kind',mío:'mine',músico:'musician',llegó:'arrived',silencio:'silence',hablar:'to speak',usó:'you used (usted)',conmigo:'with me',dijo:'you said (usted)',lloré:'I cried',poco:'a little',esperó:'you waited (usted)',minutos:'minutes',raro:'strange',buena:'good',idea:'idea',dice:'says',lavar:'to wash',platos:'plates',todos:'all of them',mañana:'tomorrow',desayuno:'breakfast',lo:'it',vi:'I saw',paloma:'pigeon',nadie:'nobody',preguntó:'asked',quiere:'wants. With a and a person, loves',le:'to him, to her',corbata:'tie',tengo:'I have',roja:'red',azul:'blue',funeral:'funeral',morado:'purple',torre:'tower',necesito:'I need',comió:'you ate (with usted)',comiste:'you ate (with tú)',pregunte:'ask!',este:'this',ricardo:'his name. The avocado',listo:'clever or ready. The verb decides',nada:'nothing',quiquiriquí:'cock-a-doodle-doo',licenciado:'a title for someone with a degree',permiso:'permission',fin:'end',puedo:'I can',más:'more, any more',adiós:'goodbye',mundo:'world',cruel:'cruel',llama:'(se llama) is called',relámpago:'lightning',media:'half',hora:'hour',se:'a small word for things that happen by themselves',me:'to me',cayó:'it fell. Who dropped it? Think about the small words',quería:'I wanted',una:'a (feminine)',bonita:'pretty, beautiful',cosas:'things',caen:'(se caen) fall',tarde:'late',padre:'here: cool, great',suena:'it sounds',ahora:'now',un:'a (masculine)',boleto:'ticket' };
+if (typeof module !== 'undefined') module.exports = { SLIPS, CAST, SCENES, PROBES, GLOSS, RANKS, TIPS, TILE, PEOPLE, LOTS, MINE, errand, SKINS, TOPS, HAIRS, COLORS, PETS, WEAR, SECRETS, SHOP, NUMS, shopping };
