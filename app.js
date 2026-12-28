@@ -18,8 +18,8 @@ const ALL = Object.values(byId);
 
 /* ---------- Saved progress and the memory schedule ---------- */
 const KEY = 'tianguis-v1', MIN = 60e3, DAY = 864e5;
-const WAIT = [0, 10 * MIN, DAY, 3 * DAY, 7 * DAY, 16 * DAY, 35 * DAY];
-const freshStory = () => ({ at: 0, name: '', clock: CHAPTER.start, flags: {}, gold: {}, done: false, help: true, plain: false, open: {}, seen: {}, poked: {}, trial: {}, own: {}, goal: '', me: { made: false, skin: 2, hair: 'corto', color: 'negro', top: 1, end: 'o', wear: '', pet: '', petName: '' } });
+const WAIT = [0, 10 * MIN, DAY, 3 * DAY, 7 * DAY, 16 * DAY, 35 * DAY, 90 * DAY, 180 * DAY], MASTERED = WAIT.length - 1;
+const freshStory = () => ({ at: 0, name: '', clock: CHAPTER.start, flags: {}, gold: {}, done: false, help: true, plain: false, open: {}, seen: {}, poked: {}, trial: {}, own: {}, goal: '', me: { made: false, skin: 2, hair: 'corto', color: 'negro', top: 1, end: 'o', eyes: 'redondos', eye: 'negro', brows: 'natural', nose: 'chica', mouth: 'alegre', mark: '', beard: '', outfit: 'playera', hat: '', glasses: '', neck: '', ears: '', pet: '', petName: '' } });
 const STORY = [...SCENES, ...SECRETS];
 // Everything there is to poke at in the chapter, and which secrets are open
 const SPOTS = SCENES.flatMap(x => x.beats.filter(b => b.look).flatMap(b => b.spots.map((_, i) => x.id + i)));
@@ -39,7 +39,7 @@ let S = fresh(), R = null;
 const clean = o => {
   const s = fresh(), num = x => Number.isFinite(x) ? x : 0;
   if (!o || typeof o !== 'object') return s;
-  for (const id in o.items || {}) if (byId[id]) { const x = o.items[id]; s.items[id] = { b: Math.min(6, Math.max(0, Math.floor(num(x.b)))), due: num(x.due) }; }
+  for (const id in o.items || {}) if (byId[id]) { const x = o.items[id]; s.items[id] = { b: Math.min(MASTERED, Math.max(0, Math.floor(num(x.b)))), due: num(x.due) }; }
   s.pesos = Math.max(0, num(o.pesos)); s.unit = [0, 1, 2].includes(o.unit) ? o.unit : 0;
   s.days = Array.isArray(o.days) ? o.days.filter(d => /^\d{4}-\d\d?-\d\d?$/.test(d)) : [];
   s.late = [num(o.late?.[0]), num(o.late?.[1])];
@@ -53,7 +53,10 @@ const clean = o => {
   [...SHOP, ...LOTS, ...MINE].forEach(x => { if (t.own?.[x.id]) s.story.own[x.id] = true; });
   if (SHOP.some(x => x.id === t.goal)) s.story.goal = t.goal;
   const m = t.me, d = s.story.me;
-  if (m && typeof m === 'object') { d.made = !!m.made; if (SKINS[m.skin]) d.skin = +m.skin; if (TOPS[m.top]) d.top = +m.top; if (HAIRS[m.hair]) d.hair = m.hair; if (COLORS[m.color]) d.color = m.color; if (m.end === 'a') d.end = 'a'; if (WEAR[m.wear]) d.wear = m.wear; if (PETS[m.pet]) d.pet = m.pet; d.petName = cleanName(m.petName); }
+  if (m && typeof m === 'object') { d.made = !!m.made; if (SKINS[m.skin]) d.skin = +m.skin; if (TOPS[m.top]) d.top = +m.top; if (COLORS[m.color]) d.color = m.color; if (EYES[m.eye]) d.eye = m.eye; if (m.end === 'a') d.end = 'a';
+    for (const k in LOOKS) if (Array.isArray(LOOKS[k][m[k]])) d[k] = m[k];
+    const old = { gorra: 'hat', lentes: 'glasses', paliacate: 'neck', aretes: 'ears' }[m.wear]; if (old) d[old] = m.wear; // saves from before version 17
+    d.petName = cleanName(m.petName); }
   s.story.plain = !!t.plain; if (s.story.done) unlock(s.story);
   return s;
 };
@@ -69,7 +72,7 @@ function grade(id, ok, climb = true) {
   slip(topicOf(id), ok ? -.5 : 1);
   const now = Date.now(), old = S.items[id], b = old?.b ?? 0, due = !old || old.due <= now;
   if (old && b >= 2 && due) { S.late[1]++; if (ok) S.late[0]++; }
-  if (ok && climb && due) S.items[id] = { b: Math.min(6, b + 1), due: now + WAIT[Math.min(6, b + 1)] };
+  if (ok && climb && due) S.items[id] = { b: Math.min(MASTERED, b + 1), due: now + WAIT[Math.min(MASTERED, b + 1)] };
   else if (ok) S.items[id] = { b, due: due ? now + 10 * MIN : old.due };
   else S.items[id] = { b: Math.floor(b / 2), due: now };
   const d = new Date(), k = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
@@ -104,8 +107,8 @@ function build(game) {
     const order = ['bet', 'stall', 'bet', 'combi', 'line', 'bet', 'gossip', 'combi'], at = Object.keys(S.items).length % order.length;
     for (let k = 0, n = 0; k < 16 && n < fresh && q.length < size; k++) { const l = lanes[order[(at + k) % order.length]]; if (l.length) { q.push(l.shift()); n++; } }
   }
-  if (q.length < size) { // nothing left: practise the weakest
-    const rest = pool.filter(x => S.items[x.id] && !q.includes(x)).sort((a, b) => box(a.id) - box(b.id) || S.items[a.id].due - S.items[b.id].due);
+  if (q.length < size) { // nothing left: practise the weakest, and leave mastered ones in peace unless there is nothing else
+    const met = pool.filter(x => S.items[x.id] && !q.includes(x)), open = met.filter(x => box(x.id) < MASTERED), rest = (open.length || q.length ? open : met).sort((a, b) => box(a.id) - box(b.id) || S.items[a.id].due - S.items[b.id].due);
     q = q.concat(rest.slice(0, size - q.length));
   }
   return mix(q).map(x => x.id);
@@ -125,7 +128,7 @@ const findVoice = () => { try { const v = speechSynthesis.getVoices().filter(x =
 if (canTalk) { findVoice(); try { speechSynthesis.addEventListener('voiceschanged', findVoice); } catch {} }
 function say(t, slow, pitch = 1) {
   if (!canTalk || !voice) return;
-  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.voice = voice; u.lang = voice.lang; u.rate = slow ? .6 : .9; u.pitch = pitch; speechSynthesis.speak(u); } catch {}
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t.replace(/\p{Lu}{2,}/gu, w => w.toLowerCase())); u.voice = voice; u.lang = voice.lang; u.rate = slow ? .6 : .9; u.pitch = pitch; speechSynthesis.speak(u); } catch {}
 }
 const hear = (t, label = 'Hear it') => voice ? `<button class="pill" data-say="${t}">${label}</button>` : '';
 
@@ -211,7 +214,7 @@ const num = n => n.toLocaleString('en-US');
 function lotWait(x) {
   const own = S.story.own; if (own[x.id]) return '';
   if (x.id !== 'llaves' && !own.llaves) return 'Locked';
-  const need = (x.need || []).filter(n => !own[n]); if (need.length) return 'Needs ' + need.map(n => LOTS.find(l => l.id === n).name.toLowerCase()).join(' and ');
+  const need = (x.need || []).filter(n => !own[n]); if (need.length) return 'Needs ' + need.map(n => { const l = LOTS.find(l => l.id === n); return l.event ? l.name.replace('Rival: ', '') : l.name.toLowerCase(); }).join(' and ');
   return x.minPop > population() ? `At ${num(x.minPop)} people` : '';
 }
 const townOpen = () => S.story.done || S.story.own.llaves; // replaying the chapter doesn't take the town away
@@ -231,7 +234,7 @@ function townHTML() {
 const shopOpen = () => S.story.at >= 2 || townOpen();
 
 /* ---------- Updates ---------- */
-const VERSION = 15; // keep in step with CACHE in sw.js
+const VERSION = 18; // keep in step with CACHE in sw.js
 const canUpdate = 'serviceWorker' in navigator && window.isSecureContext && !window.claude;
 let reg = null, waiting = null, updating = false;
 const updateBar = () => waiting ? '<button class="update" id="update">New version ready. Tap to update</button>' : '';
@@ -305,14 +308,17 @@ const PAGE = {
   },
   practice(T, due) {
     return `<div class="wrap"><section>${due >= 14 ? `<p><b>New words are paused.</b> You have ${due} to review, and clearing those first is what makes them stick.</p>` : `<p>${due ? `${due} to review, then something new.` : 'Nothing is waiting for review, so this round brings new words.'}</p>`}<button class="main" id="go" style="margin-top:12px">Practice round</button></section>
+    ${libraryCard()}
     <section class="games"><h2>Pick one game</h2>${GAMES.map(([k, n, d]) => `<button data-game="${k}">${ICON[k]}<span><b>${n}</b>${d}</span></button>`).join('')}</section>
     <section><h2>Where new words come from</h2><div class="units">${UNITS.map((u, i) => { const t = ALL.filter(x => x.u === i), p = t.reduce((n, x) => n + Math.min(4, box(x.id)), 0) / t.length / 4; return `<button aria-pressed="${S.unit === i}" data-unit="${i}">${u.name}<i><u style="width:${Math.round(p * 100)}%"></u></i></button>`; }).join('')}</div>
       <p class="quiet" style="margin-top:8px">${UNITS[S.unit].goal}. Reviews always come from everything you've started.</p></section>
     <section id="sounds"><h2>How it sounds</h2><p class="quiet">Two kinds of r, and a few letters that don't do what English expects.</p>
-      <details><summary>Soft r or hard r?</summary><p>Between vowels, one r is a soft tap and rr is a hard roll. It can change the word: <b lang="es">pero</b> is but, <b lang="es">perro</b> is dog. <b lang="es">Caro</b> is expensive, <b lang="es">carro</b> is a car.</p><div class="row">${['pero', 'perro', 'caro', 'carro'].map(w => hear(w, w)).join('')}</div><p>An r at the start of a word is hard too, and so is an r after n, l or s: <b lang="es">rico</b>, <b lang="es">Enrique</b>. Everywhere else it is soft. If you can't roll it yet, keep going. People will still understand you, and many learners need weeks.</p></details>
+      <details><summary>Soft r or long roll?</summary><p>Between vowels, one r is a soft tap and rr is a long roll. It can change the word: <b lang="es">pero</b> is but, <b lang="es">perro</b> is dog. <b lang="es">Caro</b> is expensive, <b lang="es">carro</b> is a car.</p><div class="row">${['pero', 'perro', 'caro', 'carro'].map(w => hear(w, w)).join('')}</div><p>An r at the start of a word gets the long roll too, and so does an r after n, l or s: <b lang="es">rico</b>, <b lang="es">Enrique</b>. Everywhere else it is soft. If you can't roll it yet, keep going. People will still understand you, and many learners need weeks.</p></details>
       <details><summary>Where the beat falls</summary><p>An accent mark shows you the loud part: <b lang="es">camión</b>. With no mark, words ending in a vowel, n or s are loud on the second-to-last beat, <b lang="es">boleto</b>, and the rest on the last, <b lang="es">celular</b>. Here the loud part is in bold: <span class="beat" lang="es">${['camión', 'boleto', 'celular'].map(SOUND.beat).join(', ')}</span>.</p></details>
       <details><summary>The five vowels</summary><p>Short, and always the same: <b>a</b> as in father, <b>e</b> as in bet, <b>i</b> as in machine, <b>o</b> as in more, <b>u</b> as in rule. Stop each one cleanly. English slides no into "no-oo". Spanish doesn't.</p></details>
-      ${SOUND.GUIDE.map(([id, ex]) => `<details><summary>${SOUND.INFO[id][0]}: ${SOUND.INFO[id][1].replace(/^(soft|hard) r, /, '')}</summary><p>${SOUND.INFO[id][2]}</p><p class="beat" lang="es">${ex.map(SOUND.beat).join(', ')}</p><div class="row">${ex.map(w => hear(w, w)).join('')}</div></details>`).join('')}</section>
+      ${SOUND.GUIDE.map(([id, ex]) => `<details><summary>${id === 'rr' ? 'Long roll: rr, or r at the start of a word' : `${SOUND.INFO[id][0]}: ${SOUND.INFO[id][1].replace('soft r, ', '')}`}</summary><p>${SOUND.INFO[id][2]}</p><p class="beat" lang="es">${ex.map(SOUND.beat).join(', ')}</p><div class="row">${ex.map(w => hear(w, w)).join('')}</div></details>`).join('')}</section>
+    <section id="regions"><h2>North, center and south</h2><p class="quiet">One country, one language, and plenty of friendly arguments. These are tendencies, not rules.</p>
+      ${REGIONS.map(([h, t, w]) => `<details><summary>${h}</summary><p>${t}</p>${w.map(([es, en]) => `<p><b lang="es">${es}</b> ${en}</p>`).join('')}<div class="row">${w.map(([es]) => hear(es, es)).join('')}</div></details>`).join('')}</section>
     <section><h2>Grammar on one page</h2>${NOTES[S.unit].map(([h, t]) => `<details><summary>${h}</summary><p>${t}</p></details>`).join('')}</section></div>`;
   },
   town(T) { return `<div class="wrap">${townHTML()}
@@ -351,7 +357,7 @@ function home() {
   $$('[data-do]').forEach(x => x.onclick = () => ({ practice: () => start(null), gifts: () => goTo('town', '#shop'), story: () => go('story', true) })[x.dataset.do]());
   on('#update', applyUpdate); on('#ver', checkUpdate);
   on('#go', () => start(null));
-  on('#look', () => mirror());
+  on('#look', () => mirror()); on('#lib', library);
   on('#tale', () => { if (T.done) { S.story = Object.assign(freshStory(), { name: T.name, gold: T.gold, help: T.help, plain: T.plain, open: T.open, seen: T.seen, poked: T.poked, trial: T.trial, own: T.own, goal: T.goal, me: T.me }); save(); } S.story.name ? play(S.story.at) : askName(); });
   $$('[data-secret]').forEach(x => x.onclick = () => play(SCENES.length + +x.dataset.secret, true));
   $$('[data-buy]').forEach(x => x.onclick = () => play(99, true, shopping(SHOP.find(i => i.id === x.dataset.buy))));
@@ -542,30 +548,78 @@ const spanish = t => me(t).split(' ').map((w, i) => { const k = norm(w); return 
 
 const plainText = () => S.story.plain ? 'Plain font is on' : 'Use one plain font';
 // Reading preference, and the tie the Licenciado is wearing these days
-const dress = () => { document.documentElement.classList.toggle('plain', S.story.plain); ART.has(S.story.own); ART.look(S.story.me, COLORS, SKINS, TOPS); ART.wear(S.story.seen.corbata ? ['#d6171e', '#ffffff'] : ['#7b3fc4', '#ffb81c']); };
+const PALETTE = { colors: COLORS, skins: SKINS, tops: TOPS, eyes: EYES };
+const dress = () => { document.documentElement.classList.toggle('plain', S.story.plain); ART.has(S.story.own); ART.look(S.story.me, PALETTE); ART.wear(S.story.seen.corbata ? ['#d6171e', '#ffffff'] : ['#7b3fc4', '#ffb81c']); };
 
 // Your look: free basics, plus whatever you have bought around town
+let side = 'face'; // which part of the mirror is open
+const SHOPS = { salon: 'needs a salon', vet: 'needs a vet', ropa: 'needs a clothes shop', puesto: 'meet Don Beto' };
+const shade = h => [1, 3, 5].reduce((n, i, k) => n + parseInt(h.slice(i, i + 2), 16) * [.3, .59, .11][k], 0);
 function mirror(then) {
   const T = S.story, m = T.me, first = typeof then === 'function'; dress(); window.scrollTo(0, 0);
-  const has = k => T.own[k], paid = i => MINE.find(x => x.id === i);
-  const opt = (key, val, label, buy) => { const x = buy && paid(buy), on = m[key] === val;
-    if (!x || has(buy)) return `<button class="pill" data-k="${key}" data-v="${val}" aria-pressed="${on}">${label}</button>`;
-    const open = x.at === 'puesto' ? shopOpen() : T.own[x.at], can = open && S.pesos >= x.price;
-    return `<button class="pill lock" data-get="${x.id}" ${can ? '' : 'disabled'}>${label}<small>${open ? '$' + x.price : { salon: 'needs a salon', vet: 'needs a vet', puesto: 'meet Don Beto' }[x.at]}</small></button>`; };
-  const dot = (key, i, hex, buy) => { const x = buy && paid(buy); return !x || has(buy) ? `<button class="dot" style="background:${hex}" data-k="${key}" data-v="${i}" aria-pressed="${String(m[key]) === String(i)}" aria-label="${key} ${i}"></button>` : ''; };
-  app.innerHTML = `<div class="stage tall stay">${ART.scene('plaza', 'day', 'you', 'happy')}</div><div class="wrap vn" style="padding-bottom:120px"><h2>${first ? 'This is you' : 'Your look'}</h2>${first ? '' : `<p class="quiet">You have $${S.pesos}.${m.pet ? ` ${m.petName || 'Your ' + PETS[m.pet]} is with you.` : ''}</p>`}
-    <h3>Skin</h3><div class="tiles">${SKINS.map((h, i) => dot('skin', i, h)).join('')}</div>
-    <h3>Hair</h3><div class="tiles">${Object.entries(HAIRS).map(([k, n]) => opt('hair', k, n, 'h_' + k)).join('')}</div>
-    <h3>Hair color</h3><div class="tiles">${Object.entries(COLORS).map(([k, h]) => dot('color', k, h, 'c_' + k)).join('')}${['rubio', 'rosa', 'azul'].map(k => has('c_' + k) ? '' : opt('color', k, { rubio: 'Blonde', rosa: 'Pink', azul: 'Blue' }[k], 'c_' + k)).join('')}</div>
-    <h3>Shirt</h3><div class="tiles">${TOPS.map((h, i) => dot('top', i, h)).join('')}</div>
-    <h3>How Spanish describes you</h3><p class="quiet">Words about you end in -o or -a. Pick the one you want people to use.</p><div class="tiles">${opt('end', 'o', 'cansado, listo')}${opt('end', 'a', 'cansada, lista')}</div>
-    ${first ? '' : `<h3>Wearing</h3><div class="tiles">${opt('wear', '', 'Nothing')}${Object.entries(WEAR).map(([k, n]) => opt('wear', k, n, 'w_' + k)).join('')}</div>
-    <h3>Pet</h3><div class="tiles">${opt('pet', '', 'None')}${Object.entries(PETS).map(([k, n]) => opt('pet', k, cap(n), 'p_' + k)).join('')}</div>`}</div>
+  const buy = (key, val) => { const x = MINE.find(x => x.set[key] === val); return x && !T.own[x.id] ? x : null; };
+  const opt = (key, val, [es, en], crop) => { const x = buy(key, val); if (x && first) return '';
+    const open = x && (x.at === 'puesto' ? shopOpen() : T.own[x.at]), pic = key === 'pet' ? (val ? ART.petArt(val) : '<span class="none"></span>') : ART.tryOn({ ...m, [key]: val }, crop);
+    return `<button class="opt" ${x ? `data-get="${x.id}" ${open && S.pesos >= x.price ? '' : 'disabled'}` : `data-k="${key}" data-v="${val}" aria-pressed="${m[key] === val}"`}>${pic}<b lang="es">${es}</b>${es === en ? '' : `<small>${en}</small>`}${x ? `<em>${open ? '$' + x.price : SHOPS[x.at]}</em>` : ''}</button>`; };
+  const pics = (title, key, crop) => `<h3>${title}</h3><div class="opts">${Object.entries(LOOKS[key]).map(([k, n]) => opt(key, k, n, crop)).join('')}</div>`;
+  const dots = (title, key, list) => `<h3>${title}</h3><div class="tiles">${list.map(([v, hex], i) => buy(key, v) ? '' : `<button class="dot" style="background:${hex}" data-k="${key}" data-v="${v}" aria-pressed="${String(m[key]) === String(v)}" aria-label="${title} ${i + 1}"></button>`).join('')}</div>`;
+  const dyes = first ? '' : [['rubio', 'rubio', 'blonde'], ['rosa', 'rosa', 'pink'], ['azul', 'azul', 'blue']].map(([k, ...n]) => buy('color', k) ? opt('color', k, n, 'head') : '').join('');
+  const PARTS = {
+    face: ['Face', () => dots('Skin', 'skin', SKINS.map((h, i) => [i, h]).sort((a, b) => shade(b[1]) - shade(a[1]))) + `<h3>How Spanish describes you</h3><p class="quiet">Words about you end in -o or -a. Pick the one you want people to use.</p><div class="tiles">${[['o', 'cansado, listo'], ['a', 'cansada, lista']].map(([v, t]) => `<button class="pill" data-k="end" data-v="${v}" aria-pressed="${m.end === v}" lang="es">${t}</button>`).join('')}</div>` + pics('Eyes', 'eyes', 'face') + dots('Eye color', 'eye', Object.entries(EYES)) + pics('Eyebrows', 'brows', 'face') + pics('Nose', 'nose', 'face') + pics('Mouth', 'mouth', 'face') + pics('Details', 'mark', 'face')],
+    hair: ['Hair', () => pics('Hair', 'hair', 'head') + dots('Hair color', 'color', Object.entries(COLORS)) + (dyes ? `<div class="opts">${dyes}</div>` : '') + pics('Facial hair', 'beard', 'head')],
+    clothes: ['Clothes', () => pics('Outfit', 'outfit', 'body') + dots('Color', 'top', TOPS.map((h, i) => [i, h])) + '<p class="quiet">Colors your shirt, sweater, dress or tie.</p>' + (first ? '' : pics('Head', 'hat', 'head') + pics('Glasses', 'glasses', 'head') + pics('Neck', 'neck', 'body') + pics('Ears', 'ears', 'head'))],
+    ...(first ? {} : { pet: ['Pet', () => pics('Pet', 'pet')] })
+  };
+  if (!PARTS[side]) side = 'face';
+  app.innerHTML = `<div class="stay"><div class="stage">${ART.scene('plaza', 'day', 'you', 'happy', side === 'clothes' || side === 'pet')}</div><div class="seg" role="group" aria-label="What to change">${Object.entries(PARTS).map(([k, [n]]) => `<button data-side="${k}" aria-pressed="${side === k}">${n}</button>`).join('')}</div></div>
+    <div class="wrap vn" style="padding-bottom:120px"><h2>${first ? 'This is you' : 'Your look'}</h2>${first ? '<p class="quiet">Change anything you like. You can come back to this any time.</p>' : `<p class="quiet">You have $${S.pesos}.${m.pet ? ` ${m.petName || 'Your ' + PETS[m.pet]} is with you.` : ''}</p>`}${PARTS[side][1]()}</div>
     <div class="dock"><div class="wrap" id="dock"></div></div>`;
+  $$('[data-side]').forEach(b => b.onclick = () => { side = b.dataset.side; mirror(then); $(`[data-side="${side}"]`).focus({ preventScroll: true }); });
   $$('[data-k]').forEach(b => b.onclick = () => { const k = b.dataset.k, v = b.dataset.v; if (k === 'pet' && v !== m.pet) m.petName = ''; m[k] = k === 'skin' || k === 'top' ? +v : v; save(); const y = scrollY; mirror(then); window.scrollTo(0, y); $(`[data-k="${k}"][data-v="${v}"]`)?.focus({ preventScroll: true }); });
-  $$('[data-get]').forEach(b => b.onclick = () => play(99, true, errand(paid(b.dataset.get))));
-  dock(`<button class="main" id="nxt">${first ? 'That is me' : 'Done'}</button>`); $('#nxt').onclick = () => { m.made = true; save(); first ? then() : go('you', true); };
+  $$('[data-get]').forEach(b => b.onclick = () => play(99, true, errand(MINE.find(x => x.id === b.dataset.get))));
+  dock(`<button class="main" id="nxt">${first ? 'That is me' : 'Done'}</button>`); $('#nxt').onclick = () => { m.made = true; save(); side = 'face'; first ? then() : go('you', true); };
 }
+
+/* ---------- The library ---------- */
+const LEVELS = [['Not met', 'You have not met these yet.'], ['New', 'Just met. These come back within minutes.'], ['Learning', 'Starting to stick. These come back after a day, then three.'], ['Familiar', 'Remembered after three days or more.'], ['Strong', 'Remembered after two weeks or more.'], ['Mastered', 'Remembered after three months. These come back twice a year, just to check.']];
+const level = id => { const x = S.items[id]; return !x ? 0 : x.b < 2 ? 1 : x.b < 4 ? 2 : x.b < 6 ? 3 : x.b < MASTERED ? 4 : 5; };
+const pips = n => `<span class="pips" aria-hidden="true">${[1, 2, 3, 4, 5].map(k => `<i class="${k <= n ? 'on' : ''}"></i>`).join('')}</span>`;
+const SHELF = {
+  w: ['Words', x => [x.d.es, x.d.en, `<p>${x.d.ex}<br><span class="quiet">${x.d.exEn}</span></p>`]],
+  l: ['Phrases', x => x.game === 'line' ? [x.d.show, x.d.goal, `<p>${x.d.why}</p>`] : [(x.d.bad ? x.d.t.replace(new RegExp(`(^| )${x.d.bad}(?= |$)`), `$1${x.d.fix[0]}`) : x.d.t) + '.', x.d.en, `<p>${x.d.why}</p>`]],
+  v: ['Verbs', x => [x.d.v.f[x.d.i], `${x.d.v.m}, with ${['yo', 'tú', 'usted, él or ella', 'nosotros', 'ustedes or ellos'][x.d.i]}`, `<p>${x.d.v.why}</p>`]]
+};
+const shelfOf = id => ({ w: 'w', l: 'l', g: 'l', v: 'v' })[id[0]]; // market orders (p) are shown inside their word
+const shelf = k => ALL.filter(x => shelfOf(x.id) === k);
+const tally = list => list.reduce((n, x) => { n[level(x.id)]++; return n; }, [0, 0, 0, 0, 0, 0]);
+function comesBack(id) {
+  const x = S.items[id]; if (!x) return ''; const left = x.due - Date.now(), d = Math.round(left / DAY), m = Math.max(1, Math.round(left / MIN)), h = Math.round(left / 36e5);
+  return left <= 0 ? 'Ready to review now.' : m < 60 ? `Back in ${m} ${m === 1 ? 'minute' : 'minutes'}.` : h < 20 ? `Back in ${h} ${h === 1 ? 'hour' : 'hours'}.` : d <= 1 ? 'Back in about a day.' : d < 45 ? `Back in ${d} days.` : `Back in about ${Math.round(d / 30)} months.`;
+}
+const lib = { kind: 'w', lv: 'met', find: '' };
+function library() {
+  window.scrollTo(0, 0); lib.find = '';
+  app.innerHTML = `<header class="bar"><div class="wrap title"><h1>Library</h1><button class="link" id="quit">Back</button></div></header><div class="wrap lib" style="padding-bottom:60px">
+    <div class="seg" role="group" aria-label="What to show">${Object.entries(SHELF).map(([k, [n]]) => `<button data-kind="${k}" aria-pressed="${lib.kind === k}">${n}</button>`).join('')}</div>
+    <label class="sr" for="find">Search in Spanish or English</label><input id="find" type="search" placeholder="Search Spanish or English" autocomplete="off"><div class="tiles" id="lvs"></div><p class="quiet" id="what" role="status"></p><div id="rows"></div></div>`;
+  $('#quit').onclick = () => home();
+  const flat = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), key = t => t.replace(/^(el|la) |[¿¡]/g, '');
+  const draw = () => {
+    const all = shelf(lib.kind), n = tally(all), want = flat(lib.find.trim());
+    $('#lvs').innerHTML = [['met', 'All met', all.length - n[0]], ...[1, 2, 3, 4, 5, 0].map(i => [String(i), LEVELS[i][0], n[i]])].map(([k, t, c]) => `<button class="pill" data-lv="${k}" aria-pressed="${!want && lib.lv === k}">${t} <small>${c}</small></button>`).join('');
+    const rows = all.map(x => [x, ...SHELF[lib.kind][1](x)]).filter(([x, es, en]) => want ? flat(es + ' ' + en).includes(want) : lib.lv === 'met' ? level(x.id) : level(x.id) === +lib.lv).sort((a, b) => level(b[0].id) - level(a[0].id) || key(a[1]).localeCompare(key(b[1]), 'es'));
+    $('#what').textContent = want ? `${rows.length} found.` : lib.lv === 'met' ? (rows.length ? 'Tap one to hear it and see when it comes back.' : 'Nothing here yet. Everything you meet in practice lands on this shelf.') : LEVELS[+lib.lv][1];
+    $('#rows').innerHTML = rows.map(([x, es, en, more]) => { const lv = level(x.id), order = 'p:' + x.id.slice(2), p = x.id[0] === 'w' ? level(order) : 0;
+      return `<details><summary><span><b lang="es">${es}</b><small>${en}</small></span><span class="lv">${pips(lv)}<small>${LEVELS[lv][0]}</small></span></summary>${soundLine(es)}${more}<div class="row">${hear(es)}</div><p class="quiet">${lv ? comesBack(x.id) : 'You will meet it in practice.'}${p ? ` In market orders: ${LEVELS[p][0].toLowerCase()}.` : ''}</p></details>`; }).join('');
+    $$('[data-lv]').forEach(b => b.onclick = () => { lib.lv = b.dataset.lv; lib.find = $('#find').value = ''; draw(); $(`[data-lv="${lib.lv}"]`).focus({ preventScroll: true }); });
+  };
+  $$('[data-kind]').forEach(b => b.onclick = () => { lib.kind = b.dataset.kind; $$('[data-kind]').forEach(c => c.setAttribute('aria-pressed', c === b)); draw(); });
+  $('#find').oninput = e => { lib.find = e.target.value; draw(); };
+  draw();
+}
+const libraryCard = () => { const n = tally(ALL.filter(x => shelfOf(x.id))), met = n.slice(1).reduce((a, b) => a + b, 0);
+  return `<section><h2>Your library</h2>${met ? `<div class="levels">${[1, 2, 3, 4, 5].map(i => `<div>${pips(i)}<b>${n[i]}</b><span>${LEVELS[i][0]}</span></div>`).join('')}</div>` : '<p class="quiet" style="margin-bottom:8px">Every word and phrase you meet is kept here, with how well you know it.</p>'}<button class="pill" id="lib">Open library</button>
+    <details style="margin-top:10px"><summary>When does a word come back?</summary><p>Each time you remember it on time, the wait grows: 10 minutes, 1 day, 3 days, 1 week, 16 days, 5 weeks, 3 months. Remember it after 3 months and it is mastered. From then on it leaves your rounds and comes back twice a year for a quick check.</p><p>Miss one and it drops about halfway, then returns soon. Practicing early is fine, but it doesn't move a word up.</p></details></section>`; };
 
 function askName() {
   app.innerHTML = `<div class="stage">${ART.scene('plaza', 'day')}</div><div class="wrap vn"><h2>What should people call you?</h2><p class="quiet">First name is enough. It stays on this device.</p><label class="sr" for="nm">Your name</label><input id="nm" maxlength="14" autocomplete="given-name" style="margin:12px 0"></div><div class="dock"><div class="wrap" id="dock"></div></div>`;
@@ -608,9 +662,9 @@ function play(at, replay = false, custom = null) {
     if (b.past !== undefined && b.past !== (clock + 8 > CHAPTER.bus)) return step();
     if (b.ring) return ring(b);
     if (b.weak) { const w = shuffle(PROBES).sort((x, y) => (S.slips[y.topic] || 0) - (S.slips[x.topic] || 0)).slice(0, b.weak); q = [...w.map(x => ({ probe: x })), ...q]; return step(); }
-    if (b.me) { if (!S.story.own[sc.id]) { Object.assign(got, b.me); ART.look({ ...S.story.me, ...got }, COLORS, SKINS, TOPS); } return step(); } // kept only once the bill is paid
+    if (b.me) { if (!S.story.own[sc.id]) { Object.assign(got, b.me); ART.look({ ...S.story.me, ...got }, PALETTE); } return step(); } // kept only once the bill is paid
     if (b.n) { size(false); lines = []; if (b.you) { cur = 'you'; mood = b.you; paint(); } else if (cur === 'you') { cur = null; paint(); } box_(`<p class="tell">${story(b.n)}</p><p class="gloss" role="status"></p>`); return on(); }
-    if ('pay' in b) { const id = sc.lot ? sc.id : sc.shop.id; if (S.story.own[id]) return step(); before = population(); S.pesos = Math.max(0, S.pesos - b.pay); S.story.own[id] = true; if (S.story.goal === id) S.story.goal = ''; Object.assign(S.story.me, got); if (got.pet) S.story.own['p_' + got.pet] = true; if (sc.shop?.set) { Object.assign(S.story.me, sc.shop.set); if (sc.shop.set.pet) S.story.me.petName = ''; } save(); dress(); return step(); }
+    if ('pay' in b) { const id = sc.lot ? sc.id : sc.shop.id; if (S.story.own[id]) return step(); before = population(); S.pesos = Math.max(0, S.pesos - b.pay); S.story.own[id] = true; if (S.story.goal === id) S.story.goal = ''; Object.assign(S.story.me, got); MINE.forEach(x => { if (Object.entries(x.set).every(([k, v]) => got[k] === v)) S.story.own[x.id] = true; }); if (sc.shop?.set) { Object.assign(S.story.me, sc.shop.set); if (sc.shop.set.pet) S.story.me.petName = ''; } save(); dress(); return step(); }
     if (b.to) { bg = b.to; cur = null; paint(); return step(); }
     if (b.look) { size(false); lines = [];
       box_(`<h2 class="goal">${b.look}</h2><div class="spots">${b.spots.map((o, i) => `<button class="pill" data-look="${i}">${o[0]}</button>`).join('')}</div><p class="tell" id="seen" role="status"></p>`);
@@ -710,7 +764,7 @@ function play(at, replay = false, custom = null) {
     }
     if (custom) {
       now_ = null; size(false); $('#eng').hidden = true; $('.dock').hidden = false; if (sc.mine) { cur = 'you'; mood = 'happy'; } paint(); const g = goal();
-      if (sc.mine) { box_(`<h2>${cap(sc.en)}</h2><p>It's yours. You can change back any time in the You tab. You have $${S.pesos} left.</p>`); dock('<button class="main" id="nxt">See your look</button>'); $('#nxt').onclick = mirror; return; }
+      if (sc.mine) { box_(`<h2>${cap(sc.en)}</h2><p>It's yours. You can change back any time in the You tab. You have $${S.pesos} left.</p>`); dock('<button class="main" id="nxt">See your look</button>'); $('#nxt').onclick = () => { side = { hair: 'hair', color: 'hair', beard: 'hair', pet: 'pet' }[Object.keys(sc.shop.set)[0]] || 'clothes'; mirror(); }; return; }
       box_(`<h2>${cap(sc.en)}</h2><p>It's part of San Jacinto now. Look for it in the story. You have $${S.pesos} left.</p>${g ? goalLine() : '<p style="margin-top:12px"><b>You bought everything on the list.</b> The town has never looked better, and you ordered every bit of it in Spanish.</p>'}`);
       dock('<button class="main" id="nxt">Back to the town</button>'); $('#nxt').onclick = () => goTo('town', '#shop'); return;
     }

@@ -7,7 +7,7 @@ const SOUND = (() => {
 
   // id: [name, short note, full note]
   const INFO = {
-    rr: ['Hard r', 'hard r, rolled', 'Roll it. Rest the tip of your tongue just behind your top teeth, keep it loose, and push air so it flutters, like imitating a small motor.'],
+    rr: ['Long roll', 'long roll', 'Roll it, and keep it going. Rest the tip of your tongue just behind your top teeth, keep it loose, and push air so it flutters, like imitating a small motor.'],
     r: ['Soft r', 'soft r, one tap', 'One quick tap of the tongue, like the tt in "butter" said fast by an American. Never curl your tongue back for it.'],
     j: ['j, and g before e or i', 'like a strong h', 'Like the h in "hot", with a little more breath. Never like the j in "jam".'],
     h: ['h', 'silent', 'Always silent. Start straight on the vowel. Only ch makes a sound, as in "church".'],

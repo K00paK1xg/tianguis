@@ -29,7 +29,7 @@ Keep existing `id` values in `content.js`, because saved progress is attached to
 
 ## The town
 
-After chapter 1 the player buys San Jacinto for one peso and rebuilds it. Each lot (`LOTS` in `story.js`) costs pesos and opens with a conversation from a real setting: bakery, salon, doctor, vet, restaurant, bank, police station. Festivals and rival towns are lots too (`event`), and open once the town is ready. Population is 900, plus the people each building brings, plus 12 for every item remembered after a day or more. The long goal is to pass Mexico City (9,216,407, INEGI Encuesta Intercensal 2025).
+After chapter 1 the player buys San Jacinto for one peso and rebuilds it. Each lot (`LOTS` in `story.js`) costs pesos and opens with a conversation from a real setting: bakery, salon, doctor, clothes shop, vet, restaurant, bank, police station. Festivals and rival towns are lots too (`event`), and open once the town is ready. Population is 900, plus the people each building brings, plus 12 for every item remembered after a day or more. The long goal is to pass Mexico City (9,216,407, INEGI Encuesta Intercensal 2025).
 
 ## Tabs
 
@@ -37,7 +37,7 @@ The home screen has five tabs (`PAGE` in `app.js`): Goals (main and side goals, 
 
 ## The player's character
 
-Players build a character with free basics. Hairstyles, colors, accessories and pets (`MINE` in `story.js`) are bought in Spanish at the salon, the stall and the vet. In dialogue, `~` becomes -o or -a to match how the player wants to be described.
+Players build a character with free basics. Every option is in `LOOKS` in `story.js`. Anything also listed in `MINE` is bought in Spanish: basics from Don Beto, clothes at the clothes shop, hair at the salon, pets at the vet. In dialogue, `~` becomes -o or -a to match how the player wants to be described.
 
 ## What pesos are for
 
