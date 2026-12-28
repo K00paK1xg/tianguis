@@ -33,7 +33,7 @@ After chapter 1 the player buys San Jacinto for one peso and rebuilds it. Each l
 
 ## Tabs
 
-The home screen has five tabs (`PAGE` in `app.js`): Goals (main and side goals, next step), Practice, Town (buildings, festivals, gifts), Story (scenes, secrets, people) and You (look, rank, settings, backup).
+The home screen has five tabs (`PAGE` in `app.js`): Goals (main and side goals, next step), Practice (Review, Learn new and Guides), Town (buildings, festivals, gifts), Story (scenes, secrets, people) and You (look, rank, settings, backup).
 
 ## The player's character
 
@@ -49,7 +49,7 @@ Four scenes sit outside the main story. Each opens in a different way: finishing
 
 ## How the review schedule works
 
-A correct answer moves an item up only if it was due. Waits grow from 10 minutes to 1, 3, 7, 16 and 35 days. A miss halves the item's level and brings it back in the same round. New items slow down once 6 reviews are waiting and stop at 14, so reviews never pile up. "Recalled after a day+" on the home screen counts only answers given after a wait of at least a day.
+A correct answer moves an item up only if it was due. Waits grow from 10 minutes to 1, 3, 7, 16, 35, 90 and 180 days. A miss halves the item's level and brings it back in the same round. Review rounds hold only things already met, and learning rounds only new ones: 5 at a time, 3 once 6 reviews are waiting, and none from 14, so reviews never pile up. Each answer is saved as it is given, so leaving a round early loses nothing. "Recalled after a day+" on the home screen counts only answers given after a wait of at least a day.
 
 ## Learn first, then prove it
 

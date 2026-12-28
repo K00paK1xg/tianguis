@@ -90,28 +90,30 @@ const goal = () => SHOP.find(x => x.id === S.story.goal && !S.story.own[x.id]) |
 const goalLine = () => { const g = goal(); if (!g) return ''; const left = g.price - S.pesos; return `<div class="goal-box"><p><b>${left > 0 ? `$${left} more` : 'You can afford it'}</b>: ${g.en} for ${g.to}</p><i><u style="width:${Math.min(100, Math.round(S.pesos / g.price * 100))}%"></u></i></div>`; };
 
 /* ---------- Building a round ---------- */
-function build(game) {
-  const now = Date.now(), pool = ALL.filter(x => !game || x.game === game);
-  const due = pool.filter(x => S.items[x.id] && S.items[x.id].due <= now).sort((a, b) => S.items[a.id].due - S.items[b.id].due);
-  let isNew = pool.filter(x => !S.items[x.id] && x.u === S.unit);
-  if (game === 'combi') isNew = shuffle(isNew);
-  const size = game ? 8 : 12, waiting = dueCount();
-  // Reviews come first. New material slows, then stops, while reviews are waiting, so nothing piles up.
-  let fresh = waiting < 6 ? 5 : waiting < 14 ? 2 : 0;
-  if (!pool.some(x => S.items[x.id])) fresh = Math.max(fresh, 4); // first time in this game
-  let q = due.slice(0, size - Math.min(fresh, isNew.length));
-  if (game) q = q.concat(isNew.slice(0, Math.min(fresh, size - q.length)));
-  else {
-    const lanes = {}; for (const g of ['bet', 'stall', 'combi', 'line', 'gossip']) lanes[g] = isNew.filter(x => x.game === g); lanes.combi = shuffle(lanes.combi);
+// Reviewing and learning are kept apart. A review round holds only things already met; a learning round holds only new ones.
+const REVIEW = 12, FULL = 14;
+// How many new things at once. Slower while reviews wait, and none at 14, or they pile up faster than anyone can clear them
+const batch = () => { const n = dueCount(); return n < 6 ? 5 : n < FULL ? 3 : 0; };
+const kindOf = id => ({ w: 'w', p: 'w', l: 'l', g: 'l', v: 'v' })[id[0]]; // words, phrases, verbs
+const KINDS = [['w', 'Words'], ['l', 'Phrases'], ['v', 'Verbs']];
+const dueList = kind => { const now = Date.now(); return ALL.filter(x => S.items[x.id]?.due <= now && (!kind || kindOf(x.id) === kind)); };
+// What is still new in the chosen topic. Market orders wait until their word has been met
+const newList = kind => ALL.filter(x => !S.items[x.id] && x.u === S.unit && (!kind || kindOf(x.id) === kind) && (x.id[0] !== 'p' || S.items['w:' + x.id.slice(2)]));
+const metIn = game => ALL.some(x => x.game === game && S.items[x.id]);
+function build({ mode, kind, game }) {
+  if (mode === 'learn') {
+    const lanes = {}, out = []; for (const g of ['bet', 'stall', 'combi', 'line', 'gossip']) lanes[g] = newList(kind).filter(x => x.game === g); lanes.combi = shuffle(lanes.combi);
     // Take turns between the games, words a little more often; start somewhere different each round
     const order = ['bet', 'stall', 'bet', 'combi', 'line', 'bet', 'gossip', 'combi'], at = Object.keys(S.items).length % order.length;
-    for (let k = 0, n = 0; k < 16 && n < fresh && q.length < size; k++) { const l = lanes[order[(at + k) % order.length]]; if (l.length) { q.push(l.shift()); n++; } }
+    for (let k = 0; k < 48 && out.length < batch(); k++) { const l = lanes[order[(at + k) % order.length]]; if (l.length) out.push(l.shift()); }
+    return mix(out).map(x => x.id);
   }
-  if (q.length < size) { // nothing left: practise the weakest, and leave mastered ones in peace unless there is nothing else
-    const met = pool.filter(x => S.items[x.id] && !q.includes(x)), open = met.filter(x => box(x.id) < MASTERED), rest = (open.length || q.length ? open : met).sort((a, b) => box(a.id) - box(b.id) || S.items[a.id].due - S.items[b.id].due);
-    q = q.concat(rest.slice(0, size - q.length));
-  }
-  return mix(q).map(x => x.id);
+  const fits = x => (!game || x.game === game) && (!kind || kindOf(x.id) === kind);
+  const due = dueList().filter(fits).sort((a, b) => S.items[a.id].due - S.items[b.id].due);
+  if (due.length) return mix(due.slice(0, REVIEW)).map(x => x.id);
+  // Nothing due: practise the weakest, and leave mastered ones in peace unless there is nothing else
+  const met = ALL.filter(x => S.items[x.id] && fits(x)), open = met.filter(x => box(x.id) < MASTERED);
+  return mix((open.length ? open : met).sort((a, b) => box(a.id) - box(b.id) || S.items[a.id].due - S.items[b.id].due).slice(0, game ? 8 : REVIEW)).map(x => x.id);
 }
 const dueCount = () => { const now = Date.now(); return Object.values(S.items).filter(x => x.due <= now).length; };
 function mix(q) { // never the same game twice running if it can be helped
@@ -119,7 +121,19 @@ function mix(q) { // never the same game twice running if it can be helped
   while (q.length) { const last = out.at(-1)?.game; let i = q.findIndex(x => x.game !== last); if (i < 0) i = 0; out.push(q.splice(i, 1)[0]); }
   return out;
 }
-function start(game) { R = { game, q: build(game), i: 0, miss: [], won: 0 }; next(); }
+// With no choice made: reviews if any are due, then new things, then extra practice
+const auto = () => ({ mode: dueCount() || !newList().length ? 'review' : 'learn' });
+function start(pick) {
+  const o = pick || auto(), list = build(o); if (!list.length) return home();
+  R = { ...o, q: list, fresh: list.filter(id => !S.items[id]), extra: o.mode !== 'learn' && S.items[list[0]].due > Date.now(), i: 0, n: 0, miss: [], won: 0 }; next();
+}
+// Every answer is saved as it is given, so leaving early loses nothing. Say so.
+let saved = '';
+function leave() {
+  const { n, won, fresh } = R, met = fresh.filter(id => S.items[id]).length, bits = [];
+  if (n) bits.push(`${n} ${n === 1 ? 'answer' : 'answers'} counted${won ? `, $${Math.abs(won)} ${won > 0 ? 'earned' : 'lost'}` : ''}`); if (met) bits.push(`${met} new ${met === 1 ? 'one' : 'ones'} added to your library`);
+  saved = bits.length ? `Saved. ${bits.join('. ')}.` : ''; home(); saved = '';
+}
 function again(id, gap = 3) { R.q.splice(Math.min(R.q.length, R.i + gap), 0, id); }
 
 /* ---------- Speech ---------- */
@@ -234,7 +248,7 @@ function townHTML() {
 const shopOpen = () => S.story.at >= 2 || townOpen();
 
 /* ---------- Updates ---------- */
-const VERSION = 18; // keep in step with CACHE in sw.js
+const VERSION = 19; // keep in step with CACHE in sw.js
 const canUpdate = 'serviceWorker' in navigator && window.isSecureContext && !window.claude;
 let reg = null, waiting = null, updating = false;
 const updateBar = () => waiting ? '<button class="update" id="update">New version ready. Tap to update</button>' : '';
@@ -278,9 +292,10 @@ const TABS = [
   ['story', 'Story', line('<path d="M12 6c-3-2-6-2-9-1v13c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v13"/>')],
   ['you', 'You', line('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 3-7 8-7s8 2 8 7"/>')]
 ];
+let part = ''; // which part of the Practice tab is open
 let tab = 'goals'; const spot = {}; // where each tab was scrolled to
 addEventListener('scroll', () => { if ($('.tabs')) spot[tab] = scrollY; }, { passive: true });
-function go(t, top) { tab = TABS.some(x => x[0] === t) ? t : 'goals'; if (top) spot[tab] = 0; home(); }
+function go(t, top) { if (t !== 'practice') part = '';  tab = TABS.some(x => x[0] === t) ? t : 'goals'; if (top) spot[tab] = 0; home(); }
 function goTo(t, id) { go(t); $(id)?.scrollIntoView(); }
 const newSecret = () => SECRETS.findIndex(x => S.story.open[x.id] && !S.story.seen[x.id]);
 const canBuild = () => { const x = nextLot(); return !!x && S.pesos >= x.price; };
@@ -295,7 +310,8 @@ const PAGE = {
     const row = (name, note, f, btn, what) => `<div class="buy"><div class="aim"><b>${name}</b><span class="quiet">${note}</span>${f === null ? '' : bar(f)}</div>${btn ? `<button class="pill" ${what}>${btn}</button>` : ''}</div>`;
     const side = [
       T.name && !T.me.made ? row('Create your character', 'Pick a face for the people of San Jacinto to gossip about.', null, 'Create', 'id="look"') : '',
-      due ? row(`Review ${due} ${due === 1 ? 'word' : 'words'}`, 'Just before you would forget them.', null, 'Practice', 'data-do="practice"') : earn ? '' : row('Learn new words', 'Nothing is waiting for review.', null, 'Practice', 'data-do="practice"'),
+      due ? row(`${due} ready to review`, 'Just before you would forget them.', null, 'Review', 'data-do="review"') : '',
+      newList().length && batch() ? row('Learn something new', `From ${UNITS[S.unit].name.toLowerCase()}. ${newList().length} left to meet.`, null, 'Learn', 'data-do="learn"') : '',
       sec >= 0 ? row(`New secret: ${SECRETS[sec].en}`, 'You found it. Go and see.', null, 'Play', `data-secret="${sec}"`) : hint ? row('Find a secret', hint.hint + (hint.need === 'curious' ? ` ${Object.keys(T.poked).length} of ${SPOTS.length}.` : ''), null, '', '') : '',
       up ? row(`Become ${up[0]}`, `${up[1] - kept} more ${up[1] - kept === 1 ? 'word' : 'words'} remembered after a day.`, (kept - from) / (up[1] - from), '', '') : '',
       g ? row(`Buy ${g.en}`, `A gift for ${g.to}. $${Math.min(S.pesos, g.price)} of $${g.price}.`, S.pesos / g.price, S.pesos >= g.price ? 'Buy' : 'Gifts', S.pesos >= g.price ? `data-buy="${g.id}"` : 'data-do="gifts"') : '',
@@ -307,11 +323,15 @@ const PAGE = {
       <section><h2>Side goals</h2>${side}</section></div>`;
   },
   practice(T, due) {
-    return `<div class="wrap"><section>${due >= 14 ? `<p><b>New words are paused.</b> You have ${due} to review, and clearing those first is what makes them stick.</p>` : `<p>${due ? `${due} to review, then something new.` : 'Nothing is waiting for review, so this round brings new words.'}</p>`}<button class="main" id="go" style="margin-top:12px">Practice round</button></section>
+    const open = part || (due || !newList().length ? 'review' : 'learn'), met = Object.keys(S.items).length, fresh = newList().length;
+    const seg = `<div class="seg" role="group" aria-label="Practice">${[['review', 'Review', due], ['learn', 'Learn new', 0], ['guides', 'Guides', 0]].map(([k, n, c]) => `<button data-part="${k}" aria-pressed="${open === k}">${n}${c ? ` <small>${c > 99 ? '99+' : c}</small>` : ''}</button>`).join('')}</div>`;
+    const kinds = (mode, count, word) => `<div class="tiles">${KINDS.map(([k, n]) => { const c = count(k); return `<button class="pill" data-kindgo="${mode} ${k}" ${c ? '' : 'disabled'}>${n} <small>${c} ${word}</small></button>`; }).join('')}</div>`;
+    if (open === 'review') return `<div class="wrap prac">${seg}<section><h2>Review what you know</h2>${!met ? '<p>Nothing to review yet. Learn a few new things first, and they will turn up here.</p><button class="main" data-part="learn" style="margin-top:12px">Learn new</button>' : due ? `<p>${due} ${due === 1 ? 'is' : 'are'} ready. Only things you have already met, nothing new.</p><button class="main" id="go" style="margin-top:12px">Review ${Math.min(REVIEW, due)}${due > REVIEW ? ` of ${due}` : ''}</button><p class="quiet" style="margin-top:14px">Or review just one kind:</p>${kinds('review', k => dueList(k).length, 'due')}` : '<p>You are up to date. The next ones come back when you are about to forget them.</p><button class="main" id="go" style="margin-top:12px">Practice anyway</button><p class="quiet" style="margin-top:8px">Good for confidence. It pays $1 each and doesn\'t move a word up, because it isn\'t due yet.</p>'}<p class="quiet" style="margin-top:12px">Leave whenever you like. Every answer is saved as you give it.</p></section>
     ${libraryCard()}
-    <section class="games"><h2>Pick one game</h2>${GAMES.map(([k, n, d]) => `<button data-game="${k}">${ICON[k]}<span><b>${n}</b>${d}</span></button>`).join('')}</section>
-    <section><h2>Where new words come from</h2><div class="units">${UNITS.map((u, i) => { const t = ALL.filter(x => x.u === i), p = t.reduce((n, x) => n + Math.min(4, box(x.id)), 0) / t.length / 4; return `<button aria-pressed="${S.unit === i}" data-unit="${i}">${u.name}<i><u style="width:${Math.round(p * 100)}%"></u></i></button>`; }).join('')}</div>
-      <p class="quiet" style="margin-top:8px">${UNITS[S.unit].goal}. Reviews always come from everything you've started.</p></section>
+    <section class="games"><h2>Review with one game</h2>${GAMES.map(([k, n, d]) => { const ok = metIn(k); return `<button data-game="${k}" ${ok ? '' : 'disabled'}>${ICON[k]}<span><b>${n}</b>${ok ? d : 'Opens once you have learned something for it.'}</span></button>`; }).join('')}</section></div>`;
+    if (open === 'learn') return `<div class="wrap prac">${seg}<section><h2>Learn something new</h2>${!batch() ? `<p><b>New things are paused.</b> You have ${due} waiting for review. Get that under ${FULL} and this opens again. Otherwise new words push the old ones out.</p><button class="main" id="go" style="margin-top:12px">Review ${Math.min(REVIEW, due)}</button>` : `<p>${fresh ? 'You see each one first, with its meaning and how to say it. Then you try it.' : 'You have met everything in this topic. Pick another one below.'}</p><button class="main" id="gonew" ${fresh ? '' : 'disabled'} style="margin-top:12px">Learn ${Math.min(batch(), fresh) || ''} new</button>${fresh ? `<p class="quiet" style="margin-top:14px">Or pick one kind:</p>${kinds('learn', k => newList(k).length, 'left')}` : ''}`}</section>
+    <section><h2>Topic</h2><p class="quiet" style="margin-bottom:8px">${UNITS[S.unit].goal}.</p><div class="units">${UNITS.map((u, i) => { const t = ALL.filter(x => x.u === i), m = t.filter(x => S.items[x.id]).length; return `<button aria-pressed="${S.unit === i}" data-unit="${i}"><span>${u.name}</span><small>${m} of ${t.length} met</small><i><u style="width:${Math.round(m / t.length * 100)}%"></u></i></button>`; }).join('')}</div></section></div>`;
+    return `<div class="wrap prac">${seg}
     <section id="sounds"><h2>How it sounds</h2><p class="quiet">Two kinds of r, and a few letters that don't do what English expects.</p>
       <details><summary>Soft r or long roll?</summary><p>Between vowels, one r is a soft tap and rr is a long roll. It can change the word: <b lang="es">pero</b> is but, <b lang="es">perro</b> is dog. <b lang="es">Caro</b> is expensive, <b lang="es">carro</b> is a car.</p><div class="row">${['pero', 'perro', 'caro', 'carro'].map(w => hear(w, w)).join('')}</div><p>An r at the start of a word gets the long roll too, and so does an r after n, l or s: <b lang="es">rico</b>, <b lang="es">Enrique</b>. Everywhere else it is soft. If you can't roll it yet, keep going. People will still understand you, and many learners need weeks.</p></details>
       <details><summary>Where the beat falls</summary><p>An accent mark shows you the loud part: <b lang="es">camión</b>. With no mark, words ending in a vowel, n or s are loud on the second-to-last beat, <b lang="es">boleto</b>, and the rest on the last, <b lang="es">celular</b>. Here the loud part is in bold: <span class="beat" lang="es">${['camión', 'boleto', 'celular'].map(SOUND.beat).join(', ')}</span>.</p></details>
@@ -349,14 +369,16 @@ function home() {
   dress(); R = null;
   const T = S.story, now = Date.now(), seen = Object.keys(S.items), due = dueCount(), strong = seen.filter(id => S.items[id].b >= 5).length, [a, b] = S.late;
   const mark = { practice: due ? [due > 99 ? '99+' : due, 'to review'] : 0, story: newSecret() >= 0 ? ['', 'new secret'] : 0, town: canBuild() ? ['', 'something you can buy'] : 0 };
-  app.innerHTML = `${tab === 'goals' ? '' : `<header class="bar"><div class="wrap title"><h1>${TABS.find(x => x[0] === tab)[1]}</h1><span class="pesos">$${S.pesos}</span></div></header>`}<div class="page">${PAGE[tab](T, due, held(), seen, strong, a, b)}</div>
+  app.innerHTML = `${tab === 'goals' ? '' : `<header class="bar"><div class="wrap title"><h1>${TABS.find(x => x[0] === tab)[1]}</h1><span class="pesos">$${S.pesos}</span></div></header>`}<div class="page">${saved ? `<p class="saved" role="status">${saved}</p>` : ''}${PAGE[tab](T, due, held(), seen, strong, a, b)}</div>
   <nav class="tabs" aria-label="Sections">${updateBar()}<div>${TABS.map(([k, n, i]) => `<button data-tab="${k}" ${tab === k ? 'aria-current="page"' : ''}>${i}<span>${n}</span>${mark[k] ? `<em class="${mark[k][0] === '' ? 'spot' : ''}">${mark[k][0]}<span class="sr"> ${mark[k][1]}</span></em>` : ''}</button>`).join('')}</div></nav>`;
   window.scrollTo(0, spot[tab] || 0);
   const on = (sel, fn) => { const e = $(sel); if (e) e.onclick = fn; };
   $$('[data-tab]').forEach(x => x.onclick = () => { go(x.dataset.tab, x.dataset.tab === tab); $(`[data-tab="${tab}"]`).focus({ preventScroll: true }); });
-  $$('[data-do]').forEach(x => x.onclick = () => ({ practice: () => start(null), gifts: () => goTo('town', '#shop'), story: () => go('story', true) })[x.dataset.do]());
+  $$('[data-do]').forEach(x => x.onclick = () => ({ practice: () => start(null), review: () => start({ mode: 'review' }), learn: () => start({ mode: 'learn' }), gifts: () => goTo('town', '#shop'), story: () => go('story', true) })[x.dataset.do]());
   on('#update', applyUpdate); on('#ver', checkUpdate);
-  on('#go', () => start(null));
+  on('#go', () => start({ mode: 'review' })); on('#gonew', () => start({ mode: 'learn' }));
+  $$('[data-part]').forEach(x => x.onclick = () => { part = x.dataset.part; spot.practice = 0; home(); $(`.seg [data-part="${part}"]`).focus({ preventScroll: true }); });
+  $$('[data-kindgo]').forEach(x => x.onclick = () => { const [mode, kind] = x.dataset.kindgo.split(' '); start({ mode, kind }); });
   on('#look', () => mirror()); on('#lib', library);
   on('#tale', () => { if (T.done) { S.story = Object.assign(freshStory(), { name: T.name, gold: T.gold, help: T.help, plain: T.plain, open: T.open, seen: T.seen, poked: T.poked, trial: T.trial, own: T.own, goal: T.goal, me: T.me }); save(); } S.story.name ? play(S.story.at) : askName(); });
   $$('[data-secret]').forEach(x => x.onclick = () => play(SCENES.length + +x.dataset.secret, true));
@@ -366,7 +388,7 @@ function home() {
   on('#plain', () => { T.plain = !T.plain; save(); dress(); $('#plain').setAttribute('aria-pressed', T.plain); $('#plain').textContent = plainText(); });
   $$('[data-scene]').forEach(x => x.onclick = () => play(+x.dataset.scene, true));
   $$('[data-unit]').forEach(x => x.onclick = () => { S.unit = +x.dataset.unit; save(); const y = scrollY; home(); window.scrollTo(0, y); $(`[data-unit="${S.unit}"]`).focus({ preventScroll: true }); });
-  $$('[data-game]').forEach(x => x.onclick = () => start(x.dataset.game));
+  $$('[data-game]').forEach(x => x.onclick = () => start({ mode: 'review', game: x.dataset.game }));
   on('#copy', () => { const t = JSON.stringify(S); $('#bk').value = t; const m = $('#bkmsg'), no = () => { $('#bk').select(); m.textContent = 'Select the text above and copy it.'; }; try { navigator.clipboard.writeText(t).then(() => m.textContent = 'Backup copied.', no); } catch { no(); } });
   on('#restore', () => { try { const o = JSON.parse($('#bk').value); if (!o.items) throw 0; S = clean(o); save(); home(); $('#bkmsg').textContent = 'Progress restored.'; } catch { $('#bkmsg').textContent = "That isn't a Tianguis backup. Paste the whole code, including the curly brackets."; } });
 }
@@ -376,7 +398,7 @@ function next() {
   if (R.i >= R.q.length) return finish();
   const x = byId[R.q[R.i]];
   app.innerHTML = `<div class="wrap play"><div class="top"><button class="link" id="quit">Leave</button><div class="road" role="img" aria-label="Question ${R.i + 1} of ${R.q.length}"><svg viewBox="0 0 72 44" style="left:${6 + 88 * R.i / R.q.length}%">${VAN}</svg></div><span class="pesos">$${S.pesos}</span></div><div id="q"></div></div><div class="dock"><div class="wrap" id="dock"></div></div>`;
-  $('#quit').onclick = () => home(); window.scrollTo(0, 0);
+  $('#quit').onclick = leave; window.scrollTo(0, 0);
   PLAY[x.game](x, $('#q'));
 }
 const dock = (html, cls = '') => { $('#dock').innerHTML = html; $('.dock').className = 'dock ' + cls; };
@@ -387,7 +409,7 @@ const ready = on => { const c = $('#chk'); if (c) c.disabled = !on; };
 function result(x, r) {
   const pay = r.pay ?? worth(x.id), held = r.held ?? kept(x.id);
   if (!r.graded) grade(x.id, r.ok, r.climb !== false);
-  const p = r.pesos !== undefined ? r.pesos + (r.ok && held ? 4 : 0) : r.ok ? pay : 0; S.pesos = Math.max(0, S.pesos + p); R.won += p; save();
+  const p = r.pesos !== undefined ? r.pesos + (r.ok && held ? 4 : 0) : r.ok ? pay : 0; S.pesos = Math.max(0, S.pesos + p); R.won += p; R.n++; save();
   if (!r.ok) { if (!R.miss.some(m => m.id === x.id)) R.miss.push({ id: x.id, ans: r.ans, en: r.en, why: r.why }); if (R.q.filter(i => i === x.id).length < 3) again(x.id, 4); }
   $$('#q button:not([data-say]),#q input').forEach(b => b.disabled = true);
   $('.pesos').textContent = '$' + S.pesos;
@@ -397,11 +419,16 @@ function result(x, r) {
   R.i++; $('#nxt').onclick = next; $('#nxt').focus({ preventScroll: true }); say(r.ans.replace(/<[^>]+>/g, ''));
 }
 function finish() {
-  const x = R; window.scrollTo(0, 0);
-  app.innerHTML = `<div class="hero"><div class="wrap" style="padding-bottom:22px;padding-top:28px"><h1>${x.miss.length ? 'Round done' : 'Clean round'}</h1><p>${x.won >= 0 ? `You made $${x.won}.` : `You lost $${-x.won}. Bet smaller when you're guessing.`} You have $${S.pesos}.</p></div><div class="counter"></div></div>
-  <div class="wrap">${shopOpen() ? goalLine() : ''}<section>${x.miss.length ? `<h2>Worth another look</h2>${x.miss.map(m => `<div class="miss"><b>${m.ans}</b><p>${m.en || ''}</p>${m.why ? `<p class="quiet">${m.why}</p>` : ''}</div>`).join('')}` : '<p>Nothing missed. These come back just before you would forget them.</p>'}</section>
-  <div class="row" style="padding-bottom:30px"><button class="main" id="more">Play another round</button><button class="link" id="hm">Done</button></div></div>`;
-  const g = x.game; R = null; $('#more').onclick = () => start(g); $('#hm').onclick = () => home();
+  const x = R, learn = x.mode === 'learn', due = dueList(x.kind).filter(y => !x.game || y.game === x.game).length, any = dueCount(), left = batch() && newList(x.kind).length, more = batch() && newList().length; window.scrollTo(0, 0);
+  const met = learn ? x.fresh.map(id => byId[id]).filter(y => shelfOf(y.id)).map(y => SHELF[shelfOf(y.id)][1](y)) : [];
+  // Carry on with the same thing if there is any left, and always offer the other
+  const same = learn ? (left ? [`Learn ${Math.min(batch(), left)} more`, { mode: 'learn', kind: x.kind }] : null) : due ? [`Review ${Math.min(REVIEW, due)} more`, { mode: 'review', kind: x.kind, game: x.game }] : null;
+  const other = learn ? (any ? [`Review ${Math.min(REVIEW, any)}`, { mode: 'review' }] : null) : more ? [`Learn ${Math.min(batch(), more)} new`, { mode: 'learn' }] : null;
+  const next = [same, other].filter(Boolean); if (!next.length) next.push(['Practice again', { mode: 'review', kind: x.kind, game: x.game }]);
+  app.innerHTML = `<div class="hero"><div class="wrap" style="padding-bottom:22px;padding-top:28px"><h1>${learn ? 'New things met' : x.miss.length ? 'Review done' : 'Clean review'}</h1><p>${x.won >= 0 ? `You made $${x.won}.` : `You lost $${-x.won}. Bet smaller when you're guessing.`} You have $${S.pesos}.</p></div><div class="counter"></div></div>
+  <div class="wrap">${shopOpen() ? goalLine() : ''}${met.length ? `<section><h2>Added to your library</h2>${met.map(([es, en]) => `<div class="miss"><b lang="es">${es}</b><p>${en}</p></div>`).join('')}<p class="quiet">Their first review is in about 10 minutes, then tomorrow.</p></section>` : ''}<section>${x.miss.length ? `<h2>Worth another look</h2>${x.miss.map(m => `<div class="miss"><b>${m.ans}</b><p>${m.en || ''}</p>${m.why ? `<p class="quiet">${m.why}</p>` : ''}</div>`).join('')}` : learn ? '' : '<p>Nothing missed. These come back just before you would forget them.</p>'}</section>
+  <div class="row" style="padding-bottom:30px">${next.map(([t], k) => `<button class="${k ? 'pill' : 'main'}" id="${k ? 'alt' : 'more'}">${t}</button>`).join('')}<button class="link" id="hm">Done</button></div></div>`;
+  R = null; $('#more').onclick = () => start(next[0][1]); if (next[1]) $('#alt').onclick = () => start(next[1][1]); $('#hm').onclick = () => home();
 }
 
 /* ---------- Teaching helpers ---------- */
@@ -619,7 +646,7 @@ function library() {
 }
 const libraryCard = () => { const n = tally(ALL.filter(x => shelfOf(x.id))), met = n.slice(1).reduce((a, b) => a + b, 0);
   return `<section><h2>Your library</h2>${met ? `<div class="levels">${[1, 2, 3, 4, 5].map(i => `<div>${pips(i)}<b>${n[i]}</b><span>${LEVELS[i][0]}</span></div>`).join('')}</div>` : '<p class="quiet" style="margin-bottom:8px">Every word and phrase you meet is kept here, with how well you know it.</p>'}<button class="pill" id="lib">Open library</button>
-    <details style="margin-top:10px"><summary>When does a word come back?</summary><p>Each time you remember it on time, the wait grows: 10 minutes, 1 day, 3 days, 1 week, 16 days, 5 weeks, 3 months. Remember it after 3 months and it is mastered. From then on it leaves your rounds and comes back twice a year for a quick check.</p><p>Miss one and it drops about halfway, then returns soon. Practicing early is fine, but it doesn't move a word up.</p></details></section>`; };
+    <details style="margin-top:10px"><summary>When does a word come back?</summary><p>Each time you remember it on time, the wait grows: 10 minutes, 1 day, 3 days, 1 week, 16 days, 5 weeks, 3 months. Remember it after 3 months and it is mastered. From then on it leaves your regular reviews and comes back twice a year for a quick check.</p><p>Miss one and it drops about halfway, then returns soon. Practicing early is fine, but it doesn't move a word up.</p></details></section>`; };
 
 function askName() {
   app.innerHTML = `<div class="stage">${ART.scene('plaza', 'day')}</div><div class="wrap vn"><h2>What should people call you?</h2><p class="quiet">First name is enough. It stays on this device.</p><label class="sr" for="nm">Your name</label><input id="nm" maxlength="14" autocomplete="given-name" style="margin:12px 0"></div><div class="dock"><div class="wrap" id="dock"></div></div>`;
