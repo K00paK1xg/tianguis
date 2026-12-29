@@ -1,6 +1,6 @@
 // Offline support and updates.
 // On every release, raise this number and VERSION in app.js to match. That is what tells phones there is something new.
-const CACHE = 'tianguis-19';
+const CACHE = 'tianguis-20';
 const CORE = ['./', 'index.html', 'style.css', 'app.js', 'content.js', 'story.js', 'sounds.js', 'art.js'];
 const EXTRA = ['manifest.webmanifest', 'icon-192.png', 'icon-512.png', ...['figtree', 'lilita-one', 'playfair', 'lobster', 'patrick-hand', 'limelight', 'racing-sans-one', 'special-elite', 'grandstander'].map(f => `fonts/${f}.woff2`)];
 const latest = f => new Request(f, { cache: 'reload' }); // skip the browser's own copy, which can be minutes out of date

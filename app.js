@@ -137,21 +137,52 @@ function leave() {
 function again(id, gap = 3) { R.q.splice(Math.min(R.q.length, R.i + gap), 0, id); }
 
 /* ---------- Speech ---------- */
-let voice = null, canTalk = 'speechSynthesis' in window;
-const findVoice = () => { try { const v = speechSynthesis.getVoices().filter(x => /^es/i.test(x.lang)); voice = v.find(x => /es[-_]MX/i.test(x.lang)) || v.find(x => /es[-_](US|419)/i.test(x.lang)) || v[0] || null; } catch { canTalk = false; } };
+let voice = null, canTalk = 'speechSynthesis' in window, turn = 0, utter = null;
+// Phones sometimes report an empty voice list for a moment, so never swap a working voice for nothing
+const findVoice = () => { try { const v = speechSynthesis.getVoices().filter(x => /^es/i.test(x.lang)); voice = v.find(x => /es[-_]MX/i.test(x.lang)) || v.find(x => /es[-_](US|419)/i.test(x.lang)) || v[0] || voice; } catch {} };
 if (canTalk) { findVoice(); try { speechSynthesis.addEventListener('voiceschanged', findVoice); } catch {} }
+// Phone voices can jam: cancel() then speak() in the same breath may be dropped, and one jammed line blocks every later one.
+// So: cancel only when something is queued, pause a moment after it, check that speech began, and if not, reset and try once more.
 function say(t, slow, pitch = 1) {
   if (!canTalk || !voice) return;
-  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t.replace(/\p{Lu}{2,}/gu, w => w.toLowerCase())); u.voice = voice; u.lang = voice.lang; u.rate = slow ? .6 : .9; u.pitch = pitch; speechSynthesis.speak(u); } catch {}
+  const mine = ++turn, sy = speechSynthesis;
+  const speak = tries => {
+    if (mine !== turn) return;
+    let began = false; const u = utter = new SpeechSynthesisUtterance(t.replace(/\p{Lu}{2,}/gu, w => w.toLowerCase()));
+    u.voice = voice; u.lang = voice.lang; u.rate = slow ? .6 : .9; u.pitch = pitch;
+    u.onstart = u.onend = u.onboundary = () => { began = true; quietNote(false); };
+    try { if (sy.paused) sy.resume(); sy.speak(u); } catch {}
+    let waited = 0;
+    const watch = setInterval(() => {
+      if (sy.speaking && !sy.pending) began = true;
+      if (began || mine !== turn) return clearInterval(watch);
+      if ((waited += 100) < 2500) return;
+      clearInterval(watch);
+      if (document.hidden) return;
+      try { sy.cancel(); sy.resume(); } catch {}
+      if (tries) { findVoice(); setTimeout(() => speak(tries - 1), 250); } else quietNote(true);
+    }, 100);
+  };
+  if (sy.speaking || sy.pending) { try { sy.cancel(); } catch {} setTimeout(() => speak(1), 80); } else speak(1);
 }
+const hush = () => { turn++; try { speechSynthesis.cancel(); } catch {} };
+function quietNote(on) {
+  let n = $('#quiet-note'); if (!on) { n?.remove(); return; } if (n) return;
+  n = document.createElement('button'); n.id = 'quiet-note'; n.setAttribute('role', 'status');
+  n.textContent = 'The Spanish voice stopped responding. Close the app fully and open it again. Your progress is saved. Tap to hide.';
+  n.onclick = () => n.remove(); document.body.append(n);
+}
+// Coming back from the lock screen or another app: clear anything jammed
+document.addEventListener('visibilitychange', () => { if (canTalk) { hush(); try { speechSynthesis.resume(); } catch {} if (!document.hidden) findVoice(); } });
+
 const hear = (t, label = 'Hear it') => voice ? `<button class="pill" data-say="${t}">${label}</button>` : '';
 
 // Little mumbles for characters when the phone has no Spanish voice (and for roosters)
-let hum = null;
 function babble(words, pitch) {
   try {
-    hum ||= new (window.AudioContext || window.webkitAudioContext)(); if (hum.state === 'suspended') hum.resume();
+    hush(); const hum = new (window.AudioContext || window.webkitAudioContext)(); if (hum.state !== 'running') hum.resume(); // a fresh one each time, closed after, so it never holds the phone's audio
     for (let i = 0; i < Math.min(words * 2, 14); i++) { const o = hum.createOscillator(), g = hum.createGain(), t = hum.currentTime + i * .075; o.type = 'triangle'; o.frequency.value = 230 * pitch * (1 + (i * 7 % 5 - 2) * .06); g.gain.setValueAtTime(.05, t); g.gain.exponentialRampToValueAtTime(.0001, t + .06); o.connect(g).connect(hum.destination); o.start(t); o.stop(t + .07); }
+    setTimeout(() => hum.close(), 2000);
   } catch {}
 }
 
@@ -248,7 +279,7 @@ function townHTML() {
 const shopOpen = () => S.story.at >= 2 || townOpen();
 
 /* ---------- Updates ---------- */
-const VERSION = 19; // keep in step with CACHE in sw.js
+const VERSION = 20; // keep in step with CACHE in sw.js
 const canUpdate = 'serviceWorker' in navigator && window.isSecureContext && !window.claude;
 let reg = null, waiting = null, updating = false;
 const updateBar = () => waiting ? '<button class="update" id="update">New version ready. Tap to update</button>' : '';
@@ -734,7 +765,7 @@ function play(at, replay = false, custom = null) {
       if (ok) { if (!tries) slip(b.topic, -.5); if (!replay) S.pesos += tries ? 1 : 2; } else oops(b.topic);
       $$('#q button,#q input').forEach(x => x.disabled = true); say(show);
       const again = !ok && tries === 0;
-      if (again) { dock(`<h3>${cur ? CAST[cur].name + ' looks confused' : 'Not quite'}</h3>${tip ? `<p>You said: ${tip}</p>` : ''}<p>${b.why}</p><button class="main" id="nxt">Say it again</button>`, 'bad'); try { speechSynthesis.cancel(); } catch {} }
+      if (again) { dock(`<h3>${cur ? CAST[cur].name + ' looks confused' : 'Not quite'}</h3>${tip ? `<p>You said: ${tip}</p>` : ''}<p>${b.why}</p><button class="main" id="nxt">Say it again</button>`, 'bad'); hush(); }
       else dock(`<h3>${ok ? 'Said like you live here' : 'Here is how to say it'}</h3>${ok && tip ? `<p>${tip}</p>` : ''}<p class="ans" lang="es">${show}</p><p>${b.why}</p><div class="row" style="margin-bottom:10px">${hear(show)}<span class="quiet">Say it out loud once.</span></div><button class="main" id="nxt">Continue</button>`, ok ? 'good' : 'bad');
       $('#nxt').onclick = again ? () => (sc.boss && hearts <= 0) ? lost() : make(b, 1) : step; $('#nxt').focus({ preventScroll: true });
     };
