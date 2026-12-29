@@ -53,7 +53,7 @@ A correct answer moves an item up only if it was due. Waits grow from 10 minutes
 
 ## Learn first, then prove it
 
-The first time through a scene, English help is on: short lessons before each new idea, English under the dialogue and meanings on the word tiles. Replays start with it off, and a clean replay earns the gold border. In practice, new words, sentences and verbs are shown before they are asked.
+The first time through a scene, English help is on: short lessons before each new idea, English under the dialogue and meanings on the word tiles. Replays start with it off, and any run with no mistakes, first time or replay, earns the gold border. In practice, new words, sentences and verbs are shown before they are asked.
 
 ## Rank
 

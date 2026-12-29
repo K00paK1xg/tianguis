@@ -279,7 +279,7 @@ function townHTML() {
 const shopOpen = () => S.story.at >= 2 || townOpen();
 
 /* ---------- Updates ---------- */
-const VERSION = 20; // keep in step with CACHE in sw.js
+const VERSION = 21; // keep in step with CACHE in sw.js
 const canUpdate = 'serviceWorker' in navigator && window.isSecureContext && !window.claude;
 let reg = null, waiting = null, updating = false;
 const updateBar = () => waiting ? '<button class="update" id="update">New version ready. Tap to update</button>' : '';
@@ -346,7 +346,7 @@ const PAGE = {
       sec >= 0 ? row(`New secret: ${SECRETS[sec].en}`, 'You found it. Go and see.', null, 'Play', `data-secret="${sec}"`) : hint ? row('Find a secret', hint.hint + (hint.need === 'curious' ? ` ${Object.keys(T.poked).length} of ${SPOTS.length}.` : ''), null, '', '') : '',
       up ? row(`Become ${up[0]}`, `${up[1] - kept} more ${up[1] - kept === 1 ? 'word' : 'words'} remembered after a day.`, (kept - from) / (up[1] - from), '', '') : '',
       g ? row(`Buy ${g.en}`, `A gift for ${g.to}. $${Math.min(S.pesos, g.price)} of $${g.price}.`, S.pesos / g.price, S.pesos >= g.price ? 'Buy' : 'Gifts', S.pesos >= g.price ? `data-buy="${g.id}"` : 'data-do="gifts"') : '',
-      (T.at || T.done) && gold < SCENES.length ? row('Turn every scene gold', `No slips, no English. ${gold} of ${SCENES.length}.`, gold / SCENES.length, 'Scenes', 'data-do="story"') : ''
+      (T.at || T.done) && gold < SCENES.length ? row('Turn every scene gold', `Finish a scene with no mistakes. ${gold} of ${SCENES.length}.`, gold / SCENES.length, 'Scenes', 'data-do="story"') : ''
     ].join('');
     return `<header class="hero"><div class="stage tall">${T.me.made ? ART.scene('plaza', 'day', 'you', 'happy') : ART.scene(T.done ? 'noche' : 'plaza', T.done ? 'night' : 'day', 'chela', T.done ? 'happy' : 'worry')}<svg class="awning" viewBox="0 0 480 74" preserveAspectRatio="none" aria-hidden="true">${stripes}</svg></div><div class="counter"></div>
       <div class="wrap"><div class="title"><h1>Tianguis</h1><span class="pesos">$${S.pesos}</span></div><p>${text}</p>${act}</div></header>
@@ -377,7 +377,7 @@ const PAGE = {
   story(T, due, kept) {
     const sc = SCENES[Math.min(T.at, SCENES.length - 1)];
     return `<div class="wrap">${T.done ? '' : `<section><p>${T.at ? `Chapter 1, ${CHAPTER.title}. Next: ${sc.en}.` : 'The town bell has vanished on fiesta day.'}</p><button class="main" id="tale" style="margin-top:12px">${T.at ? 'Continue: ' + sc.es : 'Start the story'}</button></section>`}
-    <section><h2>Your journal</h2><div class="journal">${SCENES.map((x, i) => { const open = i < T.at || T.done; return `<button data-scene="${i}" class="${T.gold[x.id] ? 'gold' : ''}" ${open ? '' : 'disabled'} aria-label="${open ? 'Replay ' + x.es + (T.gold[x.id] ? ', gold' : '') : 'Not reached yet'}"><span>${open ? ART.scene(x.bg, x.bg === 'noche' ? 'night' : i > 3 ? 'late' : 'day') : ''}</span>${open ? x.es : '???'}</button>`; }).join('')}</div><p class="quiet">A gold border means no slips and no English.</p>${T.at || T.done ? `<details class="notes"><summary>Case notes</summary>${SCENES.slice(0, T.done ? SCENES.length : T.at).map(x => `<div class="vn-note"><p class="note-es" lang="es">${x.clue[0]}</p><p class="quiet">${x.clue[1]}</p></div>`).join('')}</details>` : ''}</section>
+    <section><h2>Your journal</h2><div class="journal">${SCENES.map((x, i) => { const open = i < T.at || T.done; return `<button data-scene="${i}" class="${T.gold[x.id] ? 'gold' : ''}" ${open ? '' : 'disabled'} aria-label="${open ? 'Replay ' + x.es + (T.gold[x.id] ? ', gold' : '') : 'Not reached yet'}"><span>${open ? ART.scene(x.bg, x.bg === 'noche' ? 'night' : i > 3 ? 'late' : 'day') : ''}</span>${open ? x.es : '???'}</button>`; }).join('')}</div><p class="quiet">A gold border means you finished the scene with no mistakes. English help is fine.</p>${T.at || T.done ? `<details class="notes"><summary>Case notes</summary>${SCENES.slice(0, T.done ? SCENES.length : T.at).map(x => `<div class="vn-note"><p class="note-es" lang="es">${x.clue[0]}</p><p class="quiet">${x.clue[1]}</p></div>`).join('')}</details>` : ''}</section>
     <section><h2>Secrets</h2>${SECRETS.map((x, i) => `<button class="secret ${T.gold[x.id] ? 'gold' : ''}" data-secret="${i}" ${T.open[x.id] ? '' : 'disabled'}><span>${T.open[x.id] ? ART.scene(x.bg, x.time) : '?'}</span><span><b>${T.open[x.id] ? x.en : 'Locked'}</b>${T.open[x.id] ? (T.seen[x.id] ? 'Play again' : 'New. Tap to play') : x.hint + (x.need === 'curious' ? ` ${Object.keys(T.poked).length} of ${SPOTS.length}.` : '')}</span></button>`).join('')}</section>
     ${T.at || T.done ? `<section><h2>People you know</h2>${PEOPLE.filter(p => p.secret ? T.seen[p.secret] : T.done || p.from < T.at).map(p => `<div class="person">${p.id === 'chispa' ? ART.chispa(stageAt(kept)) : p.id === 'ricardo' ? svg(PIC.aguacate) : ART.head(p.id)}<p><b>${p.name}</b><br>${p.lines.find(l => !l[0] || (l[0] === 'done' ? T.done : l[0].startsWith('seen:') ? T.seen[l[0].slice(5)] : T.flags[l[0]]))[1]}</p></div>`).join('')}</section>` : ''}
     ${T.done ? '<section><h2>Start over</h2><p class="quiet" style="margin-bottom:8px">Play chapter 1 from the beginning and make different choices. You keep your town, pesos, gifts and look.</p><button class="pill" id="tale">Play the chapter again</button></section>' : ''}</div>`;
@@ -689,7 +689,7 @@ function play(at, replay = false, custom = null) {
   const sc = custom || STORY[at], extra = at >= SCENES.length; R = null; dress();
   const flags = extra ? { ...S.story.trial } : { ...S.story.flags };
   let bg = sc.bg;
-  let clock = replay ? 0 : S.story.clock, q = [...sc.beats], slips = 0, hints = 0, hearts = sc.boss || 0, cur = null, mood = null, lines = [], got = {}, judged = false, before = 0, help = (custom ? !S.story.own[sc.id] : extra ? !S.story.seen[sc.id] : !replay) && S.story.help, helped = help, now_ = null;
+  let clock = replay ? 0 : S.story.clock, q = [...sc.beats], slips = 0, hearts = sc.boss || 0, cur = null, mood = null, lines = [], got = {}, judged = false, before = 0, help = (custom ? !S.story.own[sc.id] : extra ? !S.story.seen[sc.id] : !replay) && S.story.help, helped = help, now_ = null;
   const time = () => sc.time || (sc.bg === 'noche' ? 'night' : at > 3 ? 'late' : 'day');
   app.innerHTML = `<div class="stage" id="stage"></div><div class="wrap vn"><div class="top four"><button class="link" id="quit">Leave</button><b>${sc.es}</b><button class="pill eng" id="eng"></button><span class="pesos" id="hud"></span></div><div id="q"></div></div><div class="dock"><div class="wrap" id="dock"></div></div>`;
   $('#quit').onclick = () => home(); window.scrollTo(0, 0);
@@ -704,7 +704,7 @@ function play(at, replay = false, custom = null) {
   const said = (b, live) => `<p class="name">${CAST[b.c].name}</p><p class="line f-${b.c}${live ? ' live' : ''}" lang="es">${spanish(b.s)}</p>`;
   const tip = b => help && b.tip ? `<p class="hint">${b.tip}</p>` : '';
   const wire = b => {
-    const m = $('#mean'); if (m) m.onclick = () => { hints++; m.outerHTML = `<p class="quiet">${b.e}</p>`; };
+    const m = $('#mean'); if (m) m.onclick = () => { m.outerHTML = `<p class="quiet">${b.e}</p>`; };
     const h = $('#hr'); if (h) h.onclick = () => say(me(b.s), false, CAST[b.c]?.pitch);
   };
   const tools = b => `${help ? `<p class="en">${b.e}</p>` : ''}<p class="gloss" role="status"></p><div class="row">${voice ? '<button class="pill" id="hr">Hear it</button>' : ''}${help ? '' : '<button class="link" id="mean">What does it mean?</button>'}</div>`;
@@ -826,7 +826,7 @@ function play(at, replay = false, custom = null) {
       box_(`<h2>${cap(sc.en)}</h2><p>It's part of San Jacinto now. Look for it in the story. You have $${S.pesos} left.</p>${g ? goalLine() : '<p style="margin-top:12px"><b>You bought everything on the list.</b> The town has never looked better, and you ordered every bit of it in Spanish.</p>'}`);
       dock('<button class="main" id="nxt">Back to the town</button>'); $('#nxt').onclick = () => goTo('town', '#shop'); return;
     }
-    now_ = null; size(false); $('#eng').hidden = true; const gold = !slips && !hints && !helped, isLast = at === SCENES.length - 1, now = Date.now(), T = S.story;
+    now_ = null; size(false); $('#eng').hidden = true; const gold = !slips, isLast = at === SCENES.length - 1, now = Date.now(), T = S.story;
     const met = sc.words.filter(w => !S.items['w:' + w]); met.forEach(w => S.items['w:' + w] = { b: 0, due: now });
     const first = replay && !extra ? false : extra ? !T.seen[sc.id] : true, newGold = gold && !T.gold[sc.id];
     if (gold) T.gold[sc.id] = true;
@@ -836,7 +836,7 @@ function play(at, replay = false, custom = null) {
     const past = [];
     if (isLast) { past.push(flags.accused ? 'You accused a man with a fever. He dined out on it all night.' : 'You understood that Toño was sick, not bad.'); past.push(flags.late ? 'You missed the five o\'clock camión and chased it in a combi.' : 'You caught the five o\'clock camión.'); past.push(flags.harsh ? 'You were hard on Diego before you were kind.' : 'You stood by Diego.'); const sus = { sus_beto: 'You suspected Don Beto. His only crime was the word ahorita.', sus_tono: 'You suspected Toño, who was in bed with a fever.', sus_diego: 'You suspected Diego from the start. Good eye.', sus_chela: 'You suspected Doña Chela. Best never to mention it.' }; for (const k in sus) if (flags[k]) past.push(sus[k]); if (flags.waited) past.push('You waited for Don Beto. Twenty minutes. Ahorita.'); if (flags.rude) past.push('You called Doña Chela tú too soon. By the end, she asked you to.'); }
     $('.dock').hidden = false; cur = null; paint(); $('#hud').textContent = '';
-    box_(`<h2>${isLast ? 'End of chapter 1' : sc.en}</h2><p>${gold ? 'No slips and no English. This scene is now gold in your journal.' : `${slips ? slips + (slips === 1 ? ' slip' : ' slips') : 'No slips'}${hints ? `, ${hints} ${hints === 1 ? 'line' : 'lines'} read in English` : ''}. ${helped ? 'You learned this scene with English beside you. When it feels easy, replay it from your journal without English for a gold border.' : 'Replay it clean for a gold border.'}`}</p>${past.length ? `<ul class="past">${past.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}${news ? '<p class="hint"><b>The town has secrets, and some just opened.</b> Look for them in the Story tab.</p>' : ''}<h3 style="margin-top:16px">Words to keep</h3>${sc.words.map(w => byId['w:' + w].d).map(w => `<p class="kept"><b lang="es">${w.es}</b> ${w.en}</p>`).join('')}<p class="quiet">They'll come up in practice, and turn Spanish in the story once you remember them.</p>`);
+    box_(`<h2>${isLast ? 'End of chapter 1' : sc.en}</h2><p>${gold ? `<b>No mistakes!</b> ${newGold ? 'This scene is now gold in your journal, and you earned a $20 bonus.' : 'Still gold.'}` : `${slips === 1 ? '1 mistake' : slips + ' mistakes'}. ${T.gold[sc.id] ? 'This scene stays gold.' : 'Finish with none and the scene turns gold. You can replay it from the Story tab, if you ever feel like it.'}`}</p>${past.length ? `<ul class="past">${past.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}${news ? '<p class="hint"><b>The town has secrets, and some just opened.</b> Look for them in the Story tab.</p>' : ''}<h3 style="margin-top:16px">Words to keep</h3>${sc.words.map(w => byId['w:' + w].d).map(w => `<p class="kept"><b lang="es">${w.es}</b> ${w.en}</p>`).join('')}<p class="quiet">They'll come up in practice, and turn Spanish in the story once you remember them.</p>`);
     dock(`<button class="main" id="nxt">${isLast || replay ? 'Back to the town' : 'Next: ' + SCENES[at + 1].en}</button>${isLast || replay ? '' : '<button class="link" id="hm" style="width:100%">Stop here</button>'}`);
     $('#nxt').onclick = isLast || replay ? () => go(tab, isLast && !replay) : () => play(at + 1); if ($('#hm')) $('#hm').onclick = () => home();
   }
