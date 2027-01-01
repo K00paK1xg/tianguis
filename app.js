@@ -34,14 +34,14 @@ function unlock(t) {
   return Object.keys(t.open).length > before;
 }
 const cleanName = n => String(n || '').replace(/[^\p{L} -]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14);
-const fresh = () => ({ items: {}, pesos: 20, unit: 0, days: [], late: [0, 0], slips: {}, away: 0, story: freshStory() });
+const fresh = () => ({ items: {}, pesos: 20, unit: 0, late: [0, 0], slips: {}, away: 0, story: freshStory() });
 let S = fresh(), R = null;
+const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k); // so words like constructor don't count as real keys
 const clean = o => {
   const s = fresh(), num = x => Number.isFinite(x) ? x : 0;
   if (!o || typeof o !== 'object') return s;
-  for (const id in o.items || {}) if (byId[id]) { const x = o.items[id]; s.items[id] = { b: Math.min(MASTERED, Math.max(0, Math.floor(num(x.b)))), due: num(x.due) }; }
+  for (const id in o.items || {}) if (own(byId, id) && o.items[id]) { const x = o.items[id]; s.items[id] = { b: Math.min(MASTERED, Math.max(0, Math.floor(num(x.b)))), due: num(x.due) }; }
   s.pesos = Math.max(0, num(o.pesos)); s.unit = [0, 1, 2].includes(o.unit) ? o.unit : 0;
-  s.days = Array.isArray(o.days) ? o.days.filter(d => /^\d{4}-\d\d?-\d\d?$/.test(d)) : [];
   s.late = [num(o.late?.[0]), num(o.late?.[1])]; s.away = num(o.away) > 0 && Object.keys(s.items).length ? Math.min(Date.now(), o.away) : 0;
   for (const k in SLIPS) if (num(o.slips?.[k]) > 0) s.slips[k] = num(o.slips[k]);
   const t = o.story || {}; s.story.at = Math.min(SCENES.length, Math.max(0, Math.floor(num(t.at)))); s.story.name = cleanName(t.name); s.story.clock = num(t.clock) || CHAPTER.start; s.story.done = !!t.done; s.story.help = t.help !== false;
@@ -53,15 +53,24 @@ const clean = o => {
   [...SHOP, ...LOTS, ...MINE].forEach(x => { if (t.own?.[x.id]) s.story.own[x.id] = true; });
   if (SHOP.some(x => x.id === t.goal)) s.story.goal = t.goal;
   const m = t.me, d = s.story.me;
-  if (m && typeof m === 'object') { d.made = !!m.made; if (SKINS[m.skin]) d.skin = +m.skin; if (TOPS[m.top]) d.top = +m.top; if (COLORS[m.color]) d.color = m.color; if (EYES[m.eye]) d.eye = m.eye; if (m.end === 'a') d.end = 'a';
-    for (const k in LOOKS) if (Array.isArray(LOOKS[k][m[k]])) d[k] = m[k];
+  if (m && typeof m === 'object') { d.made = !!m.made; if (SKINS[+m.skin]) d.skin = +m.skin; if (TOPS[+m.top]) d.top = +m.top; if (own(COLORS, m.color)) d.color = m.color; if (own(EYES, m.eye)) d.eye = m.eye; if (m.end === 'a') d.end = 'a';
+    for (const k in LOOKS) if (own(LOOKS[k], m[k])) d[k] = m[k];
     const old = { gorra: 'hat', lentes: 'glasses', paliacate: 'neck', aretes: 'ears' }[m.wear]; if (old) d[old] = m.wear; // saves from before version 17
     d.petName = cleanName(m.petName); }
   s.story.plain = !!t.plain; if (s.story.done) unlock(s.story);
   return s;
 };
-try { S = clean(JSON.parse(localStorage.getItem(KEY))); } catch {}
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+// A save that can't be read is set aside, not overwritten
+{ let raw = null; try { raw = localStorage.getItem(KEY); S = clean(JSON.parse(raw)); } catch { try { if (raw) localStorage.setItem(KEY + '-damaged', raw); } catch {} } }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); $('#unsaved')?.remove(); } catch { unsaved(); } };
+// Private windows and full phones can refuse to save. Say so once, rather than lose progress in silence
+let warned = false;
+function unsaved() {
+  if (warned) return; warned = true; const n = document.createElement('button'); n.id = 'unsaved'; n.className = 'notice'; n.setAttribute('role', 'alert');
+  n.textContent = "Your progress isn't being saved. This happens in private windows or when the phone is out of space. Tap to hide."; n.onclick = () => n.remove(); ($('dialog[open]') || document.body).append(n);
+}
+// Open in two windows: take the newest progress, so an old window can't overwrite it
+addEventListener('storage', e => { if (e.key !== KEY || !e.newValue) return; try { S = clean(JSON.parse(e.newValue)); dress(); if ($('.tabs') && !$('dialog[open]')) home(); } catch {} });
 const box = id => S.items[id]?.b ?? 0;
 
 // A right answer moves an item up only when it was due, so cramming cannot fake a strong memory.
@@ -76,8 +85,6 @@ function grade(id, ok, climb = true) {
   if (ok && climb && due) S.items[id] = { b: Math.min(MASTERED, b + 1), due: now + WAIT[Math.min(MASTERED, b + 1)] };
   else if (ok) S.items[id] = { b, due: due ? now + 10 * MIN : old.due };
   else S.items[id] = { b: Math.floor(b / 2), due: now };
-  const d = new Date(), k = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
-  if (!S.days.includes(k)) S.days.push(k);
   save();
 }
 
@@ -181,7 +188,7 @@ function say(t, slow, pitch = 1) {
 const hush = () => { turn++; try { speechSynthesis.cancel(); } catch {} };
 function quietNote(on) {
   let n = $('#quiet-note'); if (!on) { n?.remove(); return; } if (n) return;
-  n = document.createElement('button'); n.id = 'quiet-note'; n.setAttribute('role', 'status');
+  n = document.createElement('button'); n.id = 'quiet-note'; n.className = 'notice'; n.setAttribute('role', 'status');
   n.textContent = 'The Spanish voice stopped responding. Close the app fully and open it again. Your progress is saved. Tap to hide.';
   n.onclick = () => n.remove(); ($('dialog[open]') || document.body).append(n);
 }
@@ -284,10 +291,10 @@ const milestone = () => { const pop = population(), k = Math.max(0, MILESTONES.f
 const bar = f => `<i><u style="width:${Math.min(100, Math.max(2, Math.round(f * 100)))}%"></u></i>`;
 function townHTML() {
   const T = S.story, pop = population();
-  if (!townOpen()) return `<section id="town"><h2>Build the town</h2><div class="street">${ART.street()}</div><p>San Jacinto has seen better days. Finish the story and it goes up for sale. It is not expensive.</p><button class="pill" data-do="story" style="margin-top:10px">Go to the story</button></section>`;
+  if (!townOpen()) return `<section id="town"><h2>Build the town</h2><div class="street" tabindex="0" role="group" aria-label="The main street. Scroll sideways to see it all.">${ART.street()}</div><p>San Jacinto has seen better days. Finish the story and it goes up for sale. It is not expensive.</p><button class="pill" data-do="story" style="margin-top:10px">Go to the story</button></section>`;
   const lot = x => { const mine = T.own[x.id], wait = lotWait(x);
     return `<div class="buy"><p><b>${x.name}</b><br><span class="quiet">${mine ? (x.people ? `${num(x.people)} people moved in` : 'The town is yours') : x.blurb}</span></p>${mine ? `<button class="pill" data-lot="${x.id}">Visit</button>` : `<button class="pill" data-lot="${x.id}" ${wait || S.pesos < x.price ? 'disabled' : ''}>${wait ? wait : !x.price ? 'Go' : S.pesos < x.price ? `$${x.price - S.pesos} more` : `Buy $${x.price}`}</button>`}</div>`; };
-  return `<section id="town"><h2>${T.own.llaves ? 'Your town' : 'San Jacinto is for sale'}</h2><div class="street">${ART.street()}</div>
+  return `<section id="town"><h2>${T.own.llaves ? 'Your town' : 'San Jacinto is for sale'}</h2><div class="street" tabindex="0" role="group" aria-label="The main street. Scroll sideways to see it all.">${ART.street()}</div>
     <p class="pop"><b>${num(pop)}</b> people</p>${milestone()}
     <p class="quiet">Mexico City has ${num(CAPITAL)}. Nobody there is worried yet. ${T.own.llaves ? `Buildings bring people in. Every word you still know after a day brings ${STAYERS} more, and forgetting it lets them drift away.` : ''}</p>
     ${LOTS.filter(x => !x.event).map(lot).join('')}<h3 style="margin-top:18px">Festivals and rivals</h3>${LOTS.filter(x => x.event).map(lot).join('')}</section>`;
@@ -295,7 +302,7 @@ function townHTML() {
 const shopOpen = () => S.story.at >= 2 || townOpen();
 
 /* ---------- Updates ---------- */
-const VERSION = 31; // keep in step with CACHE in sw.js
+const VERSION = 32; // keep in step with CACHE in sw.js
 const canUpdate = 'serviceWorker' in navigator && window.isSecureContext && !window.claude;
 let reg = null, waiting = null, updating = false;
 const updateBar = () => waiting ? '<button class="update" id="update">New version ready. Tap to update</button>' : '';
@@ -325,7 +332,7 @@ async function checkUpdate() {
   tell('Checking.');
   try {
     if (!reg || !navigator.onLine) throw 0; await reg.update();
-    const w = reg.installing; if (w) { tell('Downloading the new version.'); await new Promise(ok => { const f = () => { if (w.state !== 'installing') ok(); }; w.addEventListener('statechange', f); f(); }); if (w.state === 'redundant') throw 0; }
+    const w = reg.installing; if (w) { tell('Downloading the new version.'); await new Promise(ok => { const f = () => { if (w.state !== 'installing') ok(); }; w.addEventListener('statechange', f); f(); }); if (w.state === 'redundant') return tell('An update was found, but its files are incomplete or still loading. Upload every file from the zip, wait a few minutes, and check again.'); }
     tell(reg.waiting ? 'New version ready. Tap the button at the bottom to update.' : 'You have the newest version. After a change on GitHub, allow a few minutes for the site to rebuild.');
   } catch { tell("Couldn't check. Make sure you're online and try again."); }
 }
@@ -464,7 +471,7 @@ const PAGE = {
   story(T, due, kept) {
     const sc = SCENES[Math.min(T.at, SCENES.length - 1)];
     return `<div class="wrap">${T.done ? '' : `<section><p>${T.at ? `Chapter 1, ${CHAPTER.title}. Next: ${sc.en}.` : 'The town bell has vanished on fiesta day.'}</p><button class="main" id="tale" style="margin-top:12px">${T.at ? 'Continue: ' + sc.es : 'Start the story'}</button></section>`}
-    <section><h2>Your journal</h2><div class="journal">${SCENES.map((x, i) => { const open = i < T.at || T.done; return `<button data-scene="${i}" class="${T.gold[x.id] ? 'gold' : ''}" ${open ? '' : 'disabled'} aria-label="${open ? 'Replay ' + x.es + (T.gold[x.id] ? ', gold' : '') : 'Not reached yet'}"><span>${open ? ART.scene(x.bg, x.bg === 'noche' ? 'night' : i > 3 ? 'late' : 'day') : ''}</span>${open ? x.es : '???'}</button>`; }).join('')}</div><p class="quiet">A gold border means you finished the scene with no mistakes. English help is fine.</p>${T.at || T.done ? `<details class="notes"><summary>Case notes</summary>${SCENES.slice(0, T.done ? SCENES.length : T.at).map(x => `<div class="vn-note"><p class="note-es" lang="es">${x.clue[0]}</p><p class="quiet">${x.clue[1]}</p></div>`).join('')}</details>` : ''}</section>
+    <section><h2>Your journal</h2><div class="journal">${SCENES.map((x, i) => { const open = i < T.at || T.done; return `<button data-scene="${i}" class="${T.gold[x.id] ? 'gold' : ''}" ${open ? '' : 'disabled'} ><span>${open ? ART.scene(x.bg, x.bg === 'noche' ? 'night' : i > 3 ? 'late' : 'day') : ''}</span>${open ? `<span class="sr">Replay </span>${x.es}${T.gold[x.id] ? '<span class="sr">, gold</span>' : ''}` : '???<span class="sr"> Not reached yet</span>'}</button>`; }).join('')}</div><p class="quiet">A gold border means you finished the scene with no mistakes. English help is fine.</p>${T.at || T.done ? `<details class="notes"><summary>Case notes</summary>${SCENES.slice(0, T.done ? SCENES.length : T.at).map(x => `<div class="vn-note"><p class="note-es" lang="es">${x.clue[0]}</p><p class="quiet">${x.clue[1]}</p></div>`).join('')}</details>` : ''}</section>
     <section><h2>Secrets</h2>${SECRETS.map((x, i) => `<button class="secret ${T.gold[x.id] ? 'gold' : ''}" data-secret="${i}" ${T.open[x.id] ? '' : 'disabled'}><span>${T.open[x.id] ? ART.scene(x.bg, x.time) : '?'}</span><span><b>${T.open[x.id] ? x.en : 'Locked'}</b>${T.open[x.id] ? (T.seen[x.id] ? 'Play again' : 'New. Tap to play') : x.hint + (x.need === 'curious' ? ` ${Object.keys(T.poked).length} of ${SPOTS.length}.` : '')}</span></button>`).join('')}</section>
     ${T.at || T.done ? `<section><h2>People you know</h2>${PEOPLE.filter(p => p.secret ? T.seen[p.secret] : T.done || p.from < T.at).map(p => `<div class="person">${p.id === 'chispa' ? ART.chispa(stageAt(kept)) : p.id === 'ricardo' ? svg(PIC.aguacate) : ART.head(p.id)}<p><b>${p.name}</b><br>${p.lines.find(l => !l[0] || (l[0] === 'done' ? T.done : l[0].startsWith('seen:') ? T.seen[l[0].slice(5)] : T.flags[l[0]]))[1]}</p></div>`).join('')}</section>` : ''}
     ${T.done ? '<section><h2>Start over</h2><p class="quiet" style="margin-bottom:8px">Play chapter 1 from the beginning and make different choices. You keep your town, pesos, gifts and look.</p><button class="pill" id="tale">Play the chapter again</button></section>' : ''}</div>`;
@@ -511,7 +518,10 @@ function home() {
   $$('[data-unit]').forEach(x => x.onclick = () => { S.unit = +x.dataset.unit; save(); const y = scrollY; home(); window.scrollTo(0, y); $(`[data-unit="${S.unit}"]`).focus({ preventScroll: true }); });
   $$('[data-game]').forEach(x => x.onclick = () => start({ mode: 'review', game: x.dataset.game }));
   on('#copy', () => { const t = JSON.stringify(S); $('#bk').value = t; const m = $('#bkmsg'), no = () => { $('#bk').select(); m.textContent = 'Select the text above and copy it.'; }; try { navigator.clipboard.writeText(t).then(() => m.textContent = 'Backup copied.', no); } catch { no(); } });
-  on('#restore', () => { const ok = putBack($('#bk').value); if (ok) home(); $('#bkmsg').textContent = ok ? 'Progress restored.' : "That isn't a Tianguis backup. Paste the whole code, including the curly brackets."; });
+  on('#restore', () => {
+    const before = played() ? JSON.stringify(S) : '', ok = putBack($('#bk').value);
+    if (ok) { home(); if (before) { $('#bkmsg').insertAdjacentHTML('afterend', '<button class="pill" id="undo" style="margin-bottom:30px">Undo restore</button>'); $('#undo').onclick = () => { putBack(before); home(); $('#bkmsg').textContent = 'Back to the progress you had before.'; }; } } $('#bkmsg').textContent = ok ? 'Progress restored.' : "That isn't a Tianguis backup. Paste the whole code, including the curly brackets.";
+  });
   on('#addapp', addApp); on('#bring', bringOver);
 }
 
@@ -856,7 +866,7 @@ function play(at, replay = false, custom = null) {
       if (ok) { if (!tries) slip(b.topic, -.5); if (!replay) S.pesos += tries ? 1 : 2; } else oops(b.topic);
       $$('#q button,#q input').forEach(x => x.disabled = true); say(show);
       const again = !ok && tries === 0;
-      if (again) { dock(`<h3>${cur ? CAST[cur].name + ' looks confused' : 'Not quite'}</h3>${tip ? `<p>You said: ${tip}</p>` : ''}<p>${b.why}</p><button class="main" id="nxt">Say it again</button>`, 'bad'); hush(); }
+      if (again) { dock(`<h3>${CAST[cur] ? CAST[cur].name + ' looks confused' : 'Not quite'}</h3>${tip ? `<p>You said: ${tip}</p>` : ''}<p>${b.why}</p><button class="main" id="nxt">Say it again</button>`, 'bad'); hush(); }
       else dock(`<h3>${ok ? 'Said like you live here' : 'Here is how to say it'}</h3>${ok && tip ? `<p>${tip}</p>` : ''}<p class="ans" lang="es">${show}</p><p>${b.why}</p><div class="row" style="margin-bottom:10px">${hear(show)}${tryIt(show)}${VOICE.can ? '' : '<span class="quiet">Say it out loud once.</span>'}</div><button class="main" id="nxt">Continue</button>`, ok ? 'good' : 'bad');
       $('#nxt').onclick = again ? () => (sc.boss && hearts <= 0) ? lost() : make(b, 1) : step; $('#nxt').focus({ preventScroll: true });
     };

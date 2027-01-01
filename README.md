@@ -24,7 +24,7 @@ Chapter 1, *La campana*: a village bell disappears on fiesta day, and you find i
 | `fonts/` | One typeface per character, bundled so the app works offline (licenses in `LICENSES.txt`) |
 | `sounds.js` | Pronunciation notes and syllables, worked out from spelling. |
 | `voice.js` | The Say it sheet: recording, comparing, and the optional word check. |
-| `sw.js` | Offline support and updates. After any change, raise the number in `CACHE` here and `VERSION` in `app.js` to match, and upload both. Open apps then show an update button. |
+| `sw.js` | Offline support and updates. After any change, raise the number in `CACHE` here and `VERSION` in `app.js` to match, then upload every file. Open apps then show an update button. If the files don't match, phones keep the version they have. |
 
 Keep existing `id` values in `content.js`, because saved progress is attached to them.
 
@@ -76,3 +76,7 @@ Rank counts only items remembered after a wait of a day or more, so it can't be 
 ## Add to Home Screen banner
 
 `SETUP` in `app.js` works out the device and browser and `HOW` holds the steps for each. Chrome on Android and desktop installs with one tap. Not now hides the banner for 3 days; Don't show again hides it for good (localStorage key `tianguis-banner`). iPhones, iPads and Mac Safari keep an installed app's storage apart from the browser's, so the steps start by copying progress and the new app offers to paste it.
+
+## Security
+
+`index.html` carries a Content Security Policy: only this site's own files can run, and the page can't send data anywhere else. Backups are checked field by field before use (`clean` in `app.js`), and anything typed is stripped before it reaches the page. All sites under the same `username.github.io` address share browser storage, so don't host code you don't trust there.
