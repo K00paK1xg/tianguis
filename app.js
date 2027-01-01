@@ -34,7 +34,7 @@ function unlock(t) {
   return Object.keys(t.open).length > before;
 }
 const cleanName = n => String(n || '').replace(/[^\p{L} -]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14);
-const fresh = () => ({ items: {}, pesos: 20, unit: 0, days: [], late: [0, 0], slips: {}, story: freshStory() });
+const fresh = () => ({ items: {}, pesos: 20, unit: 0, days: [], late: [0, 0], slips: {}, away: 0, story: freshStory() });
 let S = fresh(), R = null;
 const clean = o => {
   const s = fresh(), num = x => Number.isFinite(x) ? x : 0;
@@ -42,7 +42,7 @@ const clean = o => {
   for (const id in o.items || {}) if (byId[id]) { const x = o.items[id]; s.items[id] = { b: Math.min(MASTERED, Math.max(0, Math.floor(num(x.b)))), due: num(x.due) }; }
   s.pesos = Math.max(0, num(o.pesos)); s.unit = [0, 1, 2].includes(o.unit) ? o.unit : 0;
   s.days = Array.isArray(o.days) ? o.days.filter(d => /^\d{4}-\d\d?-\d\d?$/.test(d)) : [];
-  s.late = [num(o.late?.[0]), num(o.late?.[1])];
+  s.late = [num(o.late?.[0]), num(o.late?.[1])]; s.away = num(o.away) > 0 && Object.keys(s.items).length ? Math.min(Date.now(), o.away) : 0;
   for (const k in SLIPS) if (num(o.slips?.[k]) > 0) s.slips[k] = num(o.slips[k]);
   const t = o.story || {}; s.story.at = Math.min(SCENES.length, Math.max(0, Math.floor(num(t.at)))); s.story.name = cleanName(t.name); s.story.clock = num(t.clock) || CHAPTER.start; s.story.done = !!t.done; s.story.help = t.help !== false;
   for (const f of ['rude', 'waited', 'accused', 'kind', 'harsh', 'late', 'sus_beto', 'sus_tono', 'sus_diego', 'sus_chela', 'lic']) if (t.flags?.[f]) s.story.flags[f] = true;
@@ -71,6 +71,7 @@ const slip = (t, n = 1) => { if (t) S.slips[t] = Math.max(0, (S.slips[t] || 0) +
 function grade(id, ok, climb = true) {
   slip(topicOf(id), ok ? -.5 : 1);
   const now = Date.now(), old = S.items[id], b = old?.b ?? 0, due = !old || old.due <= now;
+  if (S.away && old) return save(); // on vacation nothing already met moves up or down
   if (old && b >= 2 && due) { S.late[1]++; if (ok) S.late[0]++; }
   if (ok && climb && due) S.items[id] = { b: Math.min(MASTERED, b + 1), due: now + WAIT[Math.min(MASTERED, b + 1)] };
   else if (ok) S.items[id] = { b, due: due ? now + 10 * MIN : old.due };
@@ -81,7 +82,7 @@ function grade(id, ok, climb = true) {
 }
 
 // Pay follows memory: most for what you kept for a day or more, a little for new things, almost nothing for cramming
-const isDue = id => !S.items[id] || S.items[id].due <= Date.now();
+const isDue = id => !S.items[id] || (!S.away && S.items[id].due <= Date.now());
 const kept = id => box(id) >= 2 && isDue(id);
 const worth = id => kept(id) ? 6 : isDue(id) ? 2 : 1;
 
@@ -93,10 +94,10 @@ const goalLine = () => { const g = goal(); if (!g) return ''; const left = g.pri
 // Reviewing and learning are kept apart. A review round holds only things already met; a learning round holds only new ones.
 const REVIEW = 12, FULL = 14;
 // How many new things at once. Slower while reviews wait, and none at 14, or they pile up faster than anyone can clear them
-const batch = () => { const n = dueCount(); return n < 6 ? 5 : n < FULL ? 3 : 0; };
+const batch = () => { const n = dueCount(); if (S.away) return 0; return n < 6 ? 5 : n < FULL ? 3 : 0; };
 const kindOf = id => ({ w: 'w', p: 'w', l: 'l', g: 'l', v: 'v' })[id[0]]; // words, phrases, verbs
 const KINDS = [['w', 'Words'], ['l', 'Phrases'], ['v', 'Verbs']];
-const dueList = kind => { const now = Date.now(); return ALL.filter(x => S.items[x.id]?.due <= now && (!kind || kindOf(x.id) === kind)); };
+const dueList = kind => { const now = S.away ? -1 : Date.now(); return ALL.filter(x => S.items[x.id]?.due <= now && (!kind || kindOf(x.id) === kind)); };
 // What is still new in the chosen topic. Market orders wait until their word has been met
 const newList = kind => ALL.filter(x => !S.items[x.id] && x.u === S.unit && (!kind || kindOf(x.id) === kind) && (x.id[0] !== 'p' || S.items['w:' + x.id.slice(2)]));
 const metIn = game => ALL.some(x => x.game === game && S.items[x.id]);
@@ -115,7 +116,7 @@ function build({ mode, kind, game }) {
   const met = ALL.filter(x => S.items[x.id] && fits(x)), open = met.filter(x => box(x.id) < MASTERED);
   return mix((open.length ? open : met).sort((a, b) => box(a.id) - box(b.id) || S.items[a.id].due - S.items[b.id].due).slice(0, game ? 8 : REVIEW)).map(x => x.id);
 }
-const dueCount = () => { const now = Date.now(); return Object.values(S.items).filter(x => x.due <= now).length; };
+const dueCount = () => { const now = S.away ? -1 : Date.now(); return Object.values(S.items).filter(x => x.due <= now).length; };
 function mix(q) { // never the same game twice running if it can be helped
   const out = []; q = [...q];
   while (q.length) { const last = out.at(-1)?.game; let i = q.findIndex(x => x.game !== last); if (i < 0) i = 0; out.push(q.splice(i, 1)[0]); }
@@ -124,8 +125,20 @@ function mix(q) { // never the same game twice running if it can be helped
 // With no choice made: reviews if any are due, then new things, then extra practice
 const auto = () => ({ mode: dueCount() || !newList().length ? 'review' : 'learn' });
 function start(pick) {
+  if (S.away) return go('practice', true); // the vacation card there explains how to come back
   const o = pick || auto(), list = build(o); if (!list.length) return home();
   R = { ...o, q: list, fresh: list.filter(id => !S.items[id]), extra: o.mode !== 'learn' && S.items[list[0]].due > Date.now(), i: 0, n: 0, miss: [], won: 0 }; next();
+}
+/* ---------- Vacation: reviews stop, then pick up where they were ---------- */
+const span = ms => { const d = Math.floor(ms / DAY), h = Math.floor(ms / 36e5); return d ? `${d} ${d === 1 ? 'day' : 'days'}` : h ? `${h} ${h === 1 ? 'hour' : 'hours'}` : 'less than an hour'; };
+function leaveTown() { if (S.away || !Object.keys(S.items).length) return; S.away = Date.now(); save(); home(); $('#back')?.focus({ preventScroll: true }); }
+function comeBack() {
+  if (!S.away) return; const now = Date.now(), gap = Math.max(0, now - S.away);
+  // Push every date back by the time away. Words first met during the vacation (in the story) keep their own dates
+  for (const x of Object.values(S.items)) if (x.due - WAIT[x.b] < S.away) x.due += gap;
+  S.away = 0; save(); const n = dueCount();
+  saved = `Welcome back. ${n ? `${n} ${n === 1 ? 'review is' : 'reviews are'} ready. Nothing piled up.` : 'Nothing is due yet.'}${gap > 7 * DAY ? ' Some words may feel rusty after a long break. That is normal: a miss just brings the word back sooner.' : ''}`;
+  home(); saved = '';
 }
 // Every answer is saved as it is given, so leaving early loses nothing. Say so.
 let saved = '';
@@ -170,12 +183,15 @@ function quietNote(on) {
   let n = $('#quiet-note'); if (!on) { n?.remove(); return; } if (n) return;
   n = document.createElement('button'); n.id = 'quiet-note'; n.setAttribute('role', 'status');
   n.textContent = 'The Spanish voice stopped responding. Close the app fully and open it again. Your progress is saved. Tap to hide.';
-  n.onclick = () => n.remove(); document.body.append(n);
+  n.onclick = () => n.remove(); ($('dialog[open]') || document.body).append(n);
 }
 // Coming back from the lock screen or another app: clear anything jammed
 document.addEventListener('visibilitychange', () => { if (canTalk) { hush(); try { speechSynthesis.resume(); } catch {} if (!document.hidden) findVoice(); } });
 
 const hear = (t, label = 'Hear it') => voice ? `<button class="pill" data-say="${t}">${label}</button>` : '';
+// Opens the record-and-compare sheet (voice.js). Left out where the phone can't record
+const tryIt = (t, label = 'Say it') => VOICE.can ? `<button class="pill" data-try="${t}">${label}</button>` : '';
+document.addEventListener('click', e => { const b = e.target.closest('[data-try]'); if (b) VOICE.open(b.dataset.try, { say, hush, hasVoice: !!voice, tips: t => SOUND.notes(t, 2).map(x => `<p><b class="ltr" lang="es">${x.letters}</b> ${x.full}</p>`).join('') || '<p>Short, clean vowels, and the same loud beat as the phone.</p>' }); });
 
 // Little mumbles for characters when the phone has no Spanish voice (and for roosters)
 function babble(words, pitch) {
@@ -279,13 +295,13 @@ function townHTML() {
 const shopOpen = () => S.story.at >= 2 || townOpen();
 
 /* ---------- Updates ---------- */
-const VERSION = 21; // keep in step with CACHE in sw.js
+const VERSION = 26; // keep in step with CACHE in sw.js
 const canUpdate = 'serviceWorker' in navigator && window.isSecureContext && !window.claude;
 let reg = null, waiting = null, updating = false;
 const updateBar = () => waiting ? '<button class="update" id="update">New version ready. Tap to update</button>' : '';
 function offerUpdate(w) {
   waiting = w; const nav = $('.tabs'); if (!nav || $('#update')) return; // mid-game it waits until you are back on a tab
-  nav.insertAdjacentHTML('afterbegin', updateBar()); $('#update').onclick = applyUpdate; $('#live').textContent = 'A new version is ready.';
+  $('#banner')?.remove(); nav.insertAdjacentHTML('afterbegin', updateBar()); $('#update').onclick = applyUpdate; $('#live').textContent = 'A new version is ready.';
 }
 function applyUpdate() {
   updating = true; const b = $('#update'); if (b) { b.disabled = true; b.textContent = 'Updating'; }
@@ -314,6 +330,74 @@ async function checkUpdate() {
   } catch { tell("Couldn't check. Make sure you're online and try again."); }
 }
 
+/* ---------- Add to Home Screen ---------- */
+// Works out the device and browser, then shows the steps for that one. Android and desktop Chrome can install with one tap
+const SETUP = (() => {
+  const ua = navigator.userAgent, v = re => +(re.exec(ua)?.[1] || 0), iPad = /iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), ios = iPad || /iPhone|iPod/.test(ua), droid = /Android/.test(ua);
+  const inside = /FBAN|FBAV|Instagram|Line\/|TikTok|musical_ly|Snapchat|Pinterest|GSA\/|; wv\)/.test(ua) || (ios && !/Safari\//.test(ua));
+  const osv = parseFloat((/OS (\d+)_(\d+)/.exec(ua) || []).slice(1).join('.')) || 99;
+  const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const how = inside ? 'inside' : ios ? (/CriOS/.test(ua) ? (osv < 16.4 ? 'inside' : 'iChrome') : /FxiOS|EdgiOS|OPT\/|OPiOS|DuckDuckGo|Brave/.test(ua) ? (osv < 16.4 ? 'inside' : 'iOther') : iPad ? 'iPad' : v(/Version\/(\d+)/) >= 26 ? 'iSafari' : 'iSafariOld')
+    : droid ? (/SamsungBrowser/.test(ua) ? 'samsung' : /Firefox/.test(ua) ? 'aFirefox' : /EdgA/.test(ua) ? 'aEdge' : /Chrome/.test(ua) ? 'aChrome' : 'aOther')
+    : /Macintosh/.test(ua) && /Version\/\d+.*Safari/.test(ua) && v(/Version\/(\d+)/) >= 17 ? 'mac' : '';
+  // iPhones, iPads and Mac Safari keep an installed app's storage apart from the browser's
+  return { how, ios, installed, apart: ios || how === 'mac', embedded: !!window.claude || window.self !== window.top };
+})();
+const glyph = d => `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const G = { share: glyph('<path d="M8 10H6v11h12V10h-2M12 15V3M8 6.5L12 3l4 3.5"/>'), dots: glyph('<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.4"/>'), dotsUp: glyph('<path d="M12 5v.01M12 12v.01M12 19v.01" stroke-width="3.4"/>'), lines: glyph('<path d="M4 7h16M4 12h16M4 17h16"/>'), plus: glyph('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/>'), ok: glyph('<path d="M5 13l4.5 4.5L19 7"/>'), out: glyph('<path d="M10 5H5v14h14v-5M14 4h6v6M20 4l-9 9"/>') };
+const addStep = [G.plus, 'Scroll down and tap <b>Add to Home Screen</b>. If it is missing, tap <b>Edit Actions</b> at the bottom of the list.'], addDone = [G.ok, 'Tap <b>Add</b>. Tianguis is now on your Home Screen.'];
+const HOW = {
+  iSafari: ['iPhone, Safari', [[G.dots, 'Tap the <b>three dots</b> beside the address bar. If you already see the Share button, tap that and skip to step 3.'], [G.share, 'Tap <b>Share</b>.'], addStep, [G.ok, 'Leave <b>Open as Web App</b> switched on, then tap <b>Add</b>.']]],
+  iSafariOld: ['iPhone, older Safari', [[G.share, 'Tap the <b>Share</b> button at the bottom of Safari.'], addStep, addDone]],
+  iPad: ['iPad, Safari', [[G.share, 'Tap the <b>Share</b> button at the top of Safari.'], addStep, addDone]],
+  iChrome: ['iPhone, Chrome', [[G.share, 'Tap the <b>Share</b> button in the address bar.'], addStep, addDone]],
+  iOther: ['iPhone, another browser', [[G.share, 'Open the browser menu and tap <b>Share</b>.'], [G.plus, 'Scroll down and tap <b>Add to Home Screen</b>. If it is missing, open this page in Safari instead.'], addDone]],
+  aChrome: ['Android, Chrome', [[G.dotsUp, 'Tap the <b>three dots</b> at the top right.'], [G.plus, 'Tap <b>Add to Home screen</b> or <b>Install app</b>.'], [G.ok, 'Confirm with <b>Install</b> or <b>Add</b>.']]],
+  samsung: ['Android, Samsung Internet', [[G.lines, 'Open the browser <b>menu</b>.'], [G.plus, 'Tap <b>Add page to</b> or <b>Add to</b>, then <b>Home screen</b>.'], [G.ok, 'Confirm with <b>Add</b> or <b>Install</b>.']]],
+  aFirefox: ['Android, Firefox', [[G.dotsUp, 'Tap the <b>three dots</b> beside the address bar.'], [G.plus, 'Tap <b>Install</b> or <b>Add app to Home screen</b>.'], [G.ok, 'Tap <b>Add</b>.']]],
+  aEdge: ['Android, Edge', [[G.dots, 'Open the browser <b>menu</b>.'], [G.plus, 'Tap <b>Add to phone</b>.'], [G.ok, 'Confirm with <b>Install</b> or <b>Add</b>.']]],
+  aOther: ['Android, another browser', [[G.dotsUp, 'Open the browser <b>menu</b>.'], [G.plus, 'Look for <b>Add to Home screen</b> or <b>Install</b>.'], [G.ok, 'Confirm. If there is no such option, open this page in Chrome.']]],
+  mac: ['Mac, Safari', [[G.lines, 'In the menu bar at the top of the screen, open <b>File</b>.'], [G.plus, 'Choose <b>Add to Dock</b>.'], [G.ok, 'Click <b>Add</b>.']]],
+  inside: ['Inside another app', [[G.dots, 'This page is open in a browser that can\'t add apps. Open its <b>menu</b>.'], [G.out, `Choose <b>Open in ${SETUP.ios ? 'Safari' : 'Chrome'}</b>, or type the address there yourself.`], [G.plus, 'Come back to this page and follow the new steps.']]]
+};
+let oneTap = null, hidden = false; // the browser's own install prompt, when it offers one
+const ASK = 'tianguis-banner', later = () => { try { return +localStorage.getItem(ASK) || 0; } catch { return 0; } }, setLater = t => { hidden = true; try { localStorage.setItem(ASK, t); } catch {} $('#banner')?.remove(); };
+const canAdd = () => !SETUP.installed && !SETUP.embedded && (!!SETUP.how || !!oneTap);
+const played = () => !!S.story.name || Object.keys(S.items).length > 0;
+const place = () => SETUP.how === 'mac' ? 'Dock' : SETUP.how || /Android/.test(navigator.userAgent) ? 'Home Screen' : 'computer';
+function banner() {
+  $('#banner')?.remove(); if (!$('.tabs') || hidden || waiting || !canAdd() || Date.now() < later()) return;
+  const d = document.createElement('aside'); d.id = 'banner'; d.setAttribute('aria-label', 'Add the app');
+  d.innerHTML = `<img src="icon-192.png" width="46" height="46" alt=""><div><h2>Get the Tianguis app</h2><p>Add it to your ${place()}. Works offline.</p></div><button class="shut" aria-label="Not now"><span aria-hidden="true">×</span></button><p class="ends"><button class="link" id="never">Don't show again</button><button class="main" id="how">${oneTap ? 'Install' : 'Show me how'}</button></p>`;
+  $('.tabs').before(d); $('.shut', d).onclick = () => setLater(Date.now() + 3 * DAY); $('#never').onclick = () => setLater(8.64e15); $('#how').onclick = addApp;
+}
+async function addApp() {
+  if (!oneTap) return steps(SETUP.how); const e = oneTap; oneTap = null;
+  try { e.prompt(); const c = await e.userChoice; if (c.outcome === 'accepted') return setLater(8.64e15); } catch {} banner();
+}
+function steps(k) {
+  $('#steps')?.remove(); const d = document.createElement('dialog'), same = SETUP.ios ? /^i/ : /^(a|samsung)/, rest = Object.keys(HOW).filter(x => x !== k && x !== 'inside' && same.test(x) && k !== 'mac'); d.id = 'steps'; d.className = 'sheet'; d.setAttribute('aria-labelledby', 'steps-t');
+  const move = SETUP.apart && played();
+  d.innerHTML = `<div class="wrap"><div class="say-top"><h2 id="steps-t">Add to your ${place()}</h2><button class="link" data-x>Close</button></div><p class="quiet">Steps for: ${HOW[k][0]}</p>
+    ${move ? '<div class="bubble"><h3>First, copy your progress</h3><p>The new app starts empty, because Apple keeps it apart from your browser. Copy your progress here, then tap <b>Paste my progress</b> when you open the new app.</p><button class="pill" data-copy>Copy my progress</button><p data-copied role="status"></p><textarea class="bk2" rows="2" readonly hidden aria-label="Backup code"></textarea></div>' : ''}
+    <ol class="steps">${HOW[k][1].map(([g, t]) => `<li>${g}<span>${t}</span></li>`).join('')}</ol>${move ? '<p class="quiet">From then on, play in the new app. The two don\'t stay in step.</p>' : ''}
+    ${rest.length ? `<details><summary>Using something else?</summary><div class="row">${rest.map(x => `<button class="pill" data-k="${x}">${HOW[x][0]}</button>`).join('')}</div></details>` : ''}<button class="main" data-x>Got it</button></div>`;
+  document.body.append(d); d.showModal(); d.onclose = () => d.remove(); d.scrollTop = 0;
+  d.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.matches('[data-x]')) d.close(); else if (b.dataset.k) steps(b.dataset.k); else if (b.matches('[data-copy]')) {
+    const t = JSON.stringify(S), m = $('[data-copied]', d), no = () => { const a = $('.bk2', d); a.hidden = false; a.value = t; a.select(); m.textContent = 'Select the code below and copy it.'; };
+    try { navigator.clipboard.writeText(t).then(() => { m.textContent = 'Copied. Don\'t copy anything else until you paste it in the new app.'; }, no); } catch { no(); } } };
+}
+// In a freshly added app: offer to bring progress over from the browser
+const newcomer = () => SETUP.installed && SETUP.apart && !played();
+const putBack = text => { try { const o = JSON.parse(text); if (!o || !o.items || !o.story) return false; S = clean(o); save(); return true; } catch { return false; } };
+async function bringOver() {
+  let t = ''; try { t = await navigator.clipboard.readText(); } catch {}
+  if (putBack(t)) { saved = 'Your progress is here. Play in this app from now on.'; home(); saved = ''; return; }
+  go('you'); $('#bk').scrollIntoView({ block: 'center' }); $('#bk').focus(); $('#bkmsg').textContent = 'Press and hold the box above, tap Paste, then tap Restore from box. No code yet? Open Tianguis in your browser, go to the You tab and tap Copy backup.';
+}
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); oneTap = e; banner(); });
+addEventListener('appinstalled', () => { oneTap = null; setLater(8.64e15); });
+
 /* ---------- Home: five tabs ---------- */
 const line = d => `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const TABS = [
@@ -337,10 +421,11 @@ const PAGE = {
     const sc = SCENES[Math.min(T.at, SCENES.length - 1)], lot = nextLot(), short = lot ? lot.price - S.pesos : 0, up = RANKS[rankAt(kept) + 1], from = RANKS[rankAt(kept)][1];
     const earn = T.done && (!lot || short > 0), g = shopOpen() && goal(), sec = newSecret(), hint = SECRETS.find(x => !T.open[x.id]), gold = SCENES.filter(x => T.gold[x.id]).length;
     const text = !T.done ? (T.at ? `Chapter 1, ${CHAPTER.title}. Next: ${sc.en}.` : 'The town bell has vanished on fiesta day. Every clue is in Mexican Spanish.') : !lot ? 'Every building is open. Now more people come only for the words you remember.' : `Next: ${lot.name.replace('Rival: ', '')}. ${lot.blurb}`;
-    const act = !T.done ? `<button class="main" id="tale">${T.at ? 'Continue: ' + sc.es : 'Start the story'}</button>` : earn ? `<button class="main" data-do="practice">${lot ? `Practice to earn $${short} more` : 'Practice round'}</button>` : `<button class="main" data-lot="${lot.id}">${lot.name}${lot.price ? `, $${lot.price}` : ''}</button>`;
+    const act = !T.done ? `<button class="main" id="tale">${T.at ? 'Continue: ' + sc.es : 'Start the story'}</button>` : earn && S.away ? '<button class="main" data-back>End vacation to practice</button>' : earn ? `<button class="main" data-do="practice">${lot ? `Practice to earn $${short} more` : 'Practice round'}</button>` : `<button class="main" data-lot="${lot.id}">${lot.name}${lot.price ? `, $${lot.price}` : ''}</button>`;
     const row = (name, note, f, btn, what) => `<div class="buy"><div class="aim"><b>${name}</b><span class="quiet">${note}</span>${f === null ? '' : bar(f)}</div>${btn ? `<button class="pill" ${what}>${btn}</button>` : ''}</div>`;
     const side = [
       T.name && !T.me.made ? row('Create your character', 'Pick a face for the people of San Jacinto to gossip about.', null, 'Create', 'id="look"') : '',
+      S.away ? row('Reviews are paused', `${Date.now() - S.away > 36e5 ? `On vacation for ${span(Date.now() - S.away)}` : 'Enjoy your vacation'}. Nothing is piling up.`, null, "I'm back", 'data-back') : '',
       due ? row(`${due} ready to review`, 'Just before you would forget them.', null, 'Review', 'data-do="review"') : '',
       newList().length && batch() ? row('Learn something new', `From ${UNITS[S.unit].name.toLowerCase()}. ${newList().length} left to meet.`, null, 'Learn', 'data-do="learn"') : '',
       sec >= 0 ? row(`New secret: ${SECRETS[sec].en}`, 'You found it. Go and see.', null, 'Play', `data-secret="${sec}"`) : hint ? row('Find a secret', hint.hint + (hint.need === 'curious' ? ` ${Object.keys(T.poked).length} of ${SPOTS.length}.` : ''), null, '', '') : '',
@@ -350,24 +435,26 @@ const PAGE = {
     ].join('');
     return `<header class="hero"><div class="stage tall">${T.me.made ? ART.scene('plaza', 'day', 'you', 'happy') : ART.scene(T.done ? 'noche' : 'plaza', T.done ? 'night' : 'day', 'chela', T.done ? 'happy' : 'worry')}<svg class="awning" viewBox="0 0 480 74" preserveAspectRatio="none" aria-hidden="true">${stripes}</svg></div><div class="counter"></div>
       <div class="wrap"><div class="title"><h1>Tianguis</h1><span class="pesos">$${S.pesos}</span></div><p>${text}</p>${act}</div></header>
-    <div class="wrap"><section><h2>Main goal</h2>${T.done ? `<p><b>Make San Jacinto the capital of Mexico.</b> It has ${num(population())} people. Mexico City has ${num(CAPITAL)}.</p>${milestone()}` : `<p><b>Find the town bell before the fiesta.</b></p><div class="goal-box"><p><b>${T.at} of ${SCENES.length}</b> scenes played</p>${bar(T.at / SCENES.length)}</div>`}</section>
+    <div class="wrap">${newcomer() ? '<section><h2>Already started in your browser?</h2><p>This app keeps its own progress. If you copied yours, bring it in now.</p><button class="pill" id="bring" style="margin-top:10px">Paste my progress</button></section>' : ''}<section><h2>Main goal</h2>${T.done ? `<p><b>Make San Jacinto the capital of Mexico.</b> It has ${num(population())} people. Mexico City has ${num(CAPITAL)}.</p>${milestone()}` : `<p><b>Find the town bell before the fiesta.</b></p><div class="goal-box"><p><b>${T.at} of ${SCENES.length}</b> scenes played</p>${bar(T.at / SCENES.length)}</div>`}</section>
       <section><h2>Side goals</h2>${side}</section></div>`;
   },
   practice(T, due) {
-    const open = part || (due || !newList().length ? 'review' : 'learn'), met = Object.keys(S.items).length, fresh = newList().length;
+    const open = part || (S.away || due || !newList().length ? 'review' : 'learn'), met = Object.keys(S.items).length, fresh = newList().length;
     const seg = `<div class="seg" role="group" aria-label="Practice">${[['review', 'Review', due], ['learn', 'Learn new', 0], ['guides', 'Guides', 0]].map(([k, n, c]) => `<button data-part="${k}" aria-pressed="${open === k}">${n}${c ? ` <small>${c > 99 ? '99+' : c}</small>` : ''}</button>`).join('')}</div>`;
     const kinds = (mode, count, word) => `<div class="tiles">${KINDS.map(([k, n]) => { const c = count(k); return `<button class="pill" data-kindgo="${mode} ${k}" ${c ? '' : 'disabled'}>${n} <small>${c} ${word}</small></button>`; }).join('')}</div>`;
-    if (open === 'review') return `<div class="wrap prac">${seg}<section><h2>Review what you know</h2>${!met ? '<p>Nothing to review yet. Learn a few new things first, and they will turn up here.</p><button class="main" data-part="learn" style="margin-top:12px">Learn new</button>' : due ? `<p>${due} ${due === 1 ? 'is' : 'are'} ready. Only things you have already met, nothing new.</p><button class="main" id="go" style="margin-top:12px">Review ${Math.min(REVIEW, due)}${due > REVIEW ? ` of ${due}` : ''}</button><p class="quiet" style="margin-top:14px">Or review just one kind:</p>${kinds('review', k => dueList(k).length, 'due')}` : '<p>You are up to date. The next ones come back when you are about to forget them.</p><button class="main" id="go" style="margin-top:12px">Practice anyway</button><p class="quiet" style="margin-top:8px">Good for confidence. It pays $1 each and doesn\'t move a word up, because it isn\'t due yet.</p>'}<p class="quiet" style="margin-top:12px">Leave whenever you like. Every answer is saved as you give it.</p></section>
+    if (S.away && open !== 'guides') return `<div class="wrap prac">${seg}<section><h2>You're on vacation</h2><p>Reviews and new words are paused${Date.now() - S.away > 36e5 ? `, ${span(Date.now() - S.away)} so far` : ''}. When you come back, everything picks up where you left it.</p><button class="main" id="back" data-back style="margin-top:12px">I'm back</button><p class="quiet" style="margin-top:8px">Want to practice? End your vacation first. The story and the town stay open either way.</p></section>
+    ${libraryCard()}</div>`;
+    if (open === 'review') return `<div class="wrap prac">${seg}<section><h2>Review what you know</h2>${!met ? '<p>Nothing to review yet. Learn a few new things first, and they will turn up here.</p><button class="main" data-part="learn" style="margin-top:12px">Learn new</button>' : due ? `<p>${due} ${due === 1 ? 'is' : 'are'} ready. Only things you have already met, nothing new.</p><button class="main" id="go" style="margin-top:12px">Review ${Math.min(REVIEW, due)}${due > REVIEW ? ` of ${due}` : ''}</button><p class="quiet" style="margin-top:14px">Or review just one kind:</p>${kinds('review', k => dueList(k).length, 'due')}` : '<p>You are up to date. The next ones come back when you are about to forget them.</p><button class="main" id="go" style="margin-top:12px">Practice anyway</button><p class="quiet" style="margin-top:8px">Good for confidence. It pays $1 each and doesn\'t move a word up, because it isn\'t due yet.</p>'}<p class="quiet" style="margin-top:12px">Leave whenever you like. Every answer is saved as you give it.</p></section>${met ? `<section><h2>Going away?</h2><p>Vacation mode pauses your reviews so they don't pile up. Turn it off when you're back.</p><button class="pill" data-away style="margin-top:10px">Start vacation</button></section>` : ''}
     ${libraryCard()}
     <section class="games"><h2>Review with one game</h2>${GAMES.map(([k, n, d]) => { const ok = metIn(k); return `<button data-game="${k}" ${ok ? '' : 'disabled'}>${ICON[k]}<span><b>${n}</b>${ok ? d : 'Opens once you have learned something for it.'}</span></button>`; }).join('')}</section></div>`;
     if (open === 'learn') return `<div class="wrap prac">${seg}<section><h2>Learn something new</h2>${!batch() ? `<p><b>New things are paused.</b> You have ${due} waiting for review. Get that under ${FULL} and this opens again. Otherwise new words push the old ones out.</p><button class="main" id="go" style="margin-top:12px">Review ${Math.min(REVIEW, due)}</button>` : `<p>${fresh ? 'You see each one first, with its meaning and how to say it. Then you try it.' : 'You have met everything in this topic. Pick another one below.'}</p><button class="main" id="gonew" ${fresh ? '' : 'disabled'} style="margin-top:12px">Learn ${Math.min(batch(), fresh) || ''} new</button>${fresh ? `<p class="quiet" style="margin-top:14px">Or pick one kind:</p>${kinds('learn', k => newList(k).length, 'left')}` : ''}`}</section>
     <section><h2>Topic</h2><p class="quiet" style="margin-bottom:8px">${UNITS[S.unit].goal}.</p><div class="units">${UNITS.map((u, i) => { const t = ALL.filter(x => x.u === i), m = t.filter(x => S.items[x.id]).length; return `<button aria-pressed="${S.unit === i}" data-unit="${i}"><span>${u.name}</span><small>${m} of ${t.length} met</small><i><u style="width:${Math.round(m / t.length * 100)}%"></u></i></button>`; }).join('')}</div></section></div>`;
     return `<div class="wrap prac">${seg}
-    <section id="sounds"><h2>How it sounds</h2><p class="quiet">Two kinds of r, and a few letters that don't do what English expects.</p>
-      <details><summary>Soft r or long roll?</summary><p>Between vowels, one r is a soft tap and rr is a long roll. It can change the word: <b lang="es">pero</b> is but, <b lang="es">perro</b> is dog. <b lang="es">Caro</b> is expensive, <b lang="es">carro</b> is a car.</p><div class="row">${['pero', 'perro', 'caro', 'carro'].map(w => hear(w, w)).join('')}</div><p>An r at the start of a word gets the long roll too, and so does an r after n, l or s: <b lang="es">rico</b>, <b lang="es">Enrique</b>. Everywhere else it is soft. If you can't roll it yet, keep going. People will still understand you, and many learners need weeks.</p></details>
+    <section id="sounds"><h2>How it sounds</h2><p class="quiet">Two kinds of r, and a few letters that don't do what English expects.${VOICE.can ? ' Tap any <b>Say it</b> button in the app to record yourself and hear it next to the phone\'s voice.' : ''}</p>
+      <details><summary>Soft r or long roll?</summary><p>Between vowels, one r is a soft tap and rr is a long roll. It can change the word: <b lang="es">pero</b> is but, <b lang="es">perro</b> is dog. <b lang="es">Caro</b> is expensive, <b lang="es">carro</b> is a car.</p><div class="row">${['pero', 'perro', 'caro', 'carro'].map(w => hear(w, w)).join('')}</div><div class="row">${tryIt('pero', 'Say pero')}${tryIt('perro', 'Say perro')}</div><p>An r at the start of a word gets the long roll too, and so does an r after n, l or s: <b lang="es">rico</b>, <b lang="es">Enrique</b>. Everywhere else it is soft. If you can't roll it yet, keep going. People will still understand you, and many learners need weeks.</p></details>
       <details><summary>Where the beat falls</summary><p>An accent mark shows you the loud part: <b lang="es">camión</b>. With no mark, words ending in a vowel, n or s are loud on the second-to-last beat, <b lang="es">boleto</b>, and the rest on the last, <b lang="es">celular</b>. Here the loud part is in bold: <span class="beat" lang="es">${['camión', 'boleto', 'celular'].map(SOUND.beat).join(', ')}</span>.</p></details>
       <details><summary>The five vowels</summary><p>Short, and always the same: <b>a</b> as in father, <b>e</b> as in bet, <b>i</b> as in machine, <b>o</b> as in more, <b>u</b> as in rule. Stop each one cleanly. English slides no into "no-oo". Spanish doesn't.</p></details>
-      ${SOUND.GUIDE.map(([id, ex]) => `<details><summary>${id === 'rr' ? 'Long roll: rr, or r at the start of a word' : `${SOUND.INFO[id][0]}: ${SOUND.INFO[id][1].replace('soft r, ', '')}`}</summary><p>${SOUND.INFO[id][2]}</p><p class="beat" lang="es">${ex.map(SOUND.beat).join(', ')}</p><div class="row">${ex.map(w => hear(w, w)).join('')}</div></details>`).join('')}</section>
+      ${SOUND.GUIDE.map(([id, ex]) => `<details><summary>${id === 'rr' ? 'Long roll: rr, or r at the start of a word' : `${SOUND.INFO[id][0]}: ${SOUND.INFO[id][1].replace('soft r, ', '')}`}</summary><p>${SOUND.INFO[id][2]}</p><p class="beat" lang="es">${ex.map(SOUND.beat).join(', ')}</p><div class="row">${ex.map(w => hear(w, w)).join('')}${tryIt(ex[0], `Say ${ex[0]}`)}</div></details>`).join('')}</section>
     <section id="regions"><h2>North, center and south</h2><p class="quiet">One country, one language, and plenty of friendly arguments. These are tendencies, not rules.</p>
       ${REGIONS.map(([h, t, w]) => `<details><summary>${h}</summary><p>${t}</p>${w.map(([es, en]) => `<p><b lang="es">${es}</b> ${en}</p>`).join('')}<div class="row">${w.map(([es]) => hear(es, es)).join('')}</div></details>`).join('')}</section>
     <section><h2>Grammar on one page</h2>${NOTES[S.unit].map(([h, t]) => `<details><summary>${h}</summary><p>${t}</p></details>`).join('')}</section></div>`;
@@ -389,6 +476,8 @@ const PAGE = {
     <p class="quiet">Rank comes only from Spanish you still know a day or more later. Chispa grows with it.</p>
     <div class="stats"><div><b>${kept}</b><span>remembered a day+</span></div><div><b>${seen.length}</b><span>started of ${ALL.length}</span></div><div><b>${strong}</b><span>held for a week+</span></div><div><b>${b ? Math.round(a / b * 100) + '%' : 'Not yet'}</b><span>recalled after a day+</span></div></div>
     <section><h2>Reading</h2><p class="quiet" style="margin-bottom:8px">Every character has their own lettering. If any of it is hard to read, switch to one plain font.</p><button class="pill" id="plain" aria-pressed="${T.plain}">${plainText()}</button></section>
+    ${seen.length ? `<section><h2>Vacation mode</h2><p class="quiet" style="margin-bottom:8px">${S.away ? `${Date.now() - S.away > 36e5 ? `On for ${span(Date.now() - S.away)}` : 'On'}. Reviews are paused.` : 'Pauses your reviews while you are away. They pick up where you left them.'}</p>${S.away ? '<button class="pill" data-back>I\'m back</button>' : '<button class="pill" data-away>Start vacation</button>'}</section>` : ''}
+    ${canAdd() ? `<section><h2>Add the app</h2><p class="quiet" style="margin-bottom:8px">Put Tianguis on your ${place()}. It opens like an app and works offline.</p><button class="pill" id="addapp">${oneTap ? 'Install' : 'Show me how'}</button></section>` : ''}
     ${canUpdate ? `<section><h2>Version ${VERSION}</h2><p class="quiet" style="margin-bottom:8px">Updating never touches your progress.</p><button class="pill" id="ver">Check for updates</button><p id="vermsg" class="quiet" role="status" style="margin-top:8px"></p></section>` : ''}
     <section><h2>Your progress is on this device only</h2>
       <p class="quiet">Clearing browser data erases it. Copy this backup somewhere safe, or paste one in to restore it.</p>
@@ -402,11 +491,12 @@ function home() {
   const mark = { practice: due ? [due > 99 ? '99+' : due, 'to review'] : 0, story: newSecret() >= 0 ? ['', 'new secret'] : 0, town: canBuild() ? ['', 'something you can buy'] : 0 };
   app.innerHTML = `${tab === 'goals' ? '' : `<header class="bar"><div class="wrap title"><h1>${TABS.find(x => x[0] === tab)[1]}</h1><span class="pesos">$${S.pesos}</span></div></header>`}<div class="page">${saved ? `<p class="saved" role="status">${saved}</p>` : ''}${PAGE[tab](T, due, held(), seen, strong, a, b)}</div>
   <nav class="tabs" aria-label="Sections">${updateBar()}<div>${TABS.map(([k, n, i]) => `<button data-tab="${k}" ${tab === k ? 'aria-current="page"' : ''}>${i}<span>${n}</span>${mark[k] ? `<em class="${mark[k][0] === '' ? 'spot' : ''}">${mark[k][0]}<span class="sr"> ${mark[k][1]}</span></em>` : ''}</button>`).join('')}</div></nav>`;
-  window.scrollTo(0, spot[tab] || 0);
+  window.scrollTo(0, spot[tab] || 0); banner();
   const on = (sel, fn) => { const e = $(sel); if (e) e.onclick = fn; };
   $$('[data-tab]').forEach(x => x.onclick = () => { go(x.dataset.tab, x.dataset.tab === tab); $(`[data-tab="${tab}"]`).focus({ preventScroll: true }); });
   $$('[data-do]').forEach(x => x.onclick = () => ({ practice: () => start(null), review: () => start({ mode: 'review' }), learn: () => start({ mode: 'learn' }), gifts: () => goTo('town', '#shop'), story: () => go('story', true) })[x.dataset.do]());
   on('#update', applyUpdate); on('#ver', checkUpdate);
+  $$('[data-away]').forEach(x => x.onclick = leaveTown); $$('[data-back]').forEach(x => x.onclick = comeBack);
   on('#go', () => start({ mode: 'review' })); on('#gonew', () => start({ mode: 'learn' }));
   $$('[data-part]').forEach(x => x.onclick = () => { part = x.dataset.part; spot.practice = 0; home(); $(`.seg [data-part="${part}"]`).focus({ preventScroll: true }); });
   $$('[data-kindgo]').forEach(x => x.onclick = () => { const [mode, kind] = x.dataset.kindgo.split(' '); start({ mode, kind }); });
@@ -421,7 +511,8 @@ function home() {
   $$('[data-unit]').forEach(x => x.onclick = () => { S.unit = +x.dataset.unit; save(); const y = scrollY; home(); window.scrollTo(0, y); $(`[data-unit="${S.unit}"]`).focus({ preventScroll: true }); });
   $$('[data-game]').forEach(x => x.onclick = () => start({ mode: 'review', game: x.dataset.game }));
   on('#copy', () => { const t = JSON.stringify(S); $('#bk').value = t; const m = $('#bkmsg'), no = () => { $('#bk').select(); m.textContent = 'Select the text above and copy it.'; }; try { navigator.clipboard.writeText(t).then(() => m.textContent = 'Backup copied.', no); } catch { no(); } });
-  on('#restore', () => { try { const o = JSON.parse($('#bk').value); if (!o.items) throw 0; S = clean(o); save(); home(); $('#bkmsg').textContent = 'Progress restored.'; } catch { $('#bkmsg').textContent = "That isn't a Tianguis backup. Paste the whole code, including the curly brackets."; } });
+  on('#restore', () => { const ok = putBack($('#bk').value); if (ok) home(); $('#bkmsg').textContent = ok ? 'Progress restored.' : "That isn't a Tianguis backup. Paste the whole code, including the curly brackets."; });
+  on('#addapp', addApp); on('#bring', bringOver);
 }
 
 /* ---------- Round frame ---------- */
@@ -445,7 +536,7 @@ function result(x, r) {
   $$('#q button:not([data-say]),#q input').forEach(b => b.disabled = true);
   $('.pesos').textContent = '$' + S.pesos;
   const head = r.head || (r.ok ? pick(['¡Eso!', '¡Órale!', '¡Muy bien!', '¡Así es!']) : 'Not quite');
-  dock(`<h3>${head}${p ? ` ${p > 0 ? '+' : '−'}$${Math.abs(p)}` : ''}</h3>${r.ok && held ? '<p><b>Still there after a day or more.</b> That pays extra.</p>' : ''}${r.tip ? `<p>${r.tip}</p>` : ''}<p class="ans">${r.ans}</p>${r.en ? `<p>${r.en}</p>` : ''}${r.why ? `<p>${r.why}</p>` : ''}${r.extra || ''}<div class="row" style="margin-bottom:10px">${hear(r.ans.replace(/<[^>]+>/g, ''))}</div><button class="main" id="nxt">Continue</button>`, r.ok ? 'good' : 'bad');
+  dock(`<h3>${head}${p ? ` ${p > 0 ? '+' : '−'}$${Math.abs(p)}` : ''}</h3>${r.ok && held ? '<p><b>Still there after a day or more.</b> That pays extra.</p>' : ''}${r.tip ? `<p>${r.tip}</p>` : ''}<p class="ans">${r.ans}</p>${r.en ? `<p>${r.en}</p>` : ''}${r.why ? `<p>${r.why}</p>` : ''}${r.extra || ''}<div class="row" style="margin-bottom:10px">${hear(r.ans.replace(/<[^>]+>/g, ''))}${tryIt(r.ans.replace(/<[^>]+>/g, ''))}</div><button class="main" id="nxt">Continue</button>`, r.ok ? 'good' : 'bad');
   $('#live').textContent = head + '. ' + r.ans.replace(/<[^>]+>/g, '');
   R.i++; $('#nxt').onclick = next; $('#nxt').focus({ preventScroll: true }); say(r.ans.replace(/<[^>]+>/g, ''));
 }
@@ -487,7 +578,7 @@ const PLAY = {
   bet(x, el) {
     const w = x.d;
     if (!S.items[x.id]) { // first meeting: learn it, then recall it a few turns later
-      el.innerHTML = `<div class="card">${PIC[w.id] && w.pl ? svg(PIC[w.id]) : ''}<p class="quiet">New word</p><p class="big">${w.es}</p><p><b>${w.en}</b></p><div class="row" style="justify-content:center;margin:12px 0">${hear(w.es)}${hear(w.ex, 'Hear the example')}</div><p>${w.ex}</p><p class="quiet">${w.exEn}</p></div>${SOUND.card(w.es)}${w.note ? `<div class="bubble">${w.note}</div>` : ''}`;
+      el.innerHTML = `<div class="card">${PIC[w.id] && w.pl ? svg(PIC[w.id]) : ''}<p class="quiet">New word</p><p class="big">${w.es}</p><p><b>${w.en}</b></p><div class="row" style="justify-content:center;margin:12px 0">${hear(w.es)}${tryIt(w.es)}${hear(w.ex, 'Hear the example')}</div><p>${w.ex}</p><p class="quiet">${w.exEn}</p></div>${SOUND.card(w.es)}${w.note ? `<div class="bubble">${w.note}</div>` : ''}`;
       dock('<p class="quiet">Say it out loud twice. You will be asked for it shortly.</p><button class="main" id="nxt">Got it</button>');
       say(w.es);
       $('#nxt').onclick = () => { S.items[x.id] = { b: 0, due: Date.now() }; save(); again(x.id, 4); R.i++; next(); };
@@ -569,7 +660,7 @@ const PLAY = {
   line(x, el) {
     const l = x.d;
     if (!S.items[x.id]) { // first meeting: learn the sentence, then rebuild it a few turns later
-      el.innerHTML = `<div class="card"><p class="quiet">${l.scene}</p><p>${l.goal}</p><p class="big" lang="es" style="font-size:32px">${l.show}</p><div class="row" style="justify-content:center">${hear(l.show)}</div></div><p class="words">${l.ok[0].split(' ').map(w => `<span><b lang="es">${w}</b><small>${TILE[w]}</small></span>`).join('')}</p><div class="bubble">${l.why}</div>${SOUND.card(l.show)}`;
+      el.innerHTML = `<div class="card"><p class="quiet">${l.scene}</p><p>${l.goal}</p><p class="big" lang="es" style="font-size:32px">${l.show}</p><div class="row" style="justify-content:center">${hear(l.show)}${tryIt(l.show)}</div></div><p class="words">${l.ok[0].split(' ').map(w => `<span><b lang="es">${w}</b><small>${TILE[w]}</small></span>`).join('')}</p><div class="bubble">${l.why}</div>${SOUND.card(l.show)}`;
       dock('<p class="quiet">Say it out loud twice. You will build it yourself shortly.</p><button class="main" id="nxt">Got it</button>'); say(l.show);
       $('#nxt').onclick = () => { S.items[x.id] = { b: 0, due: Date.now() }; save(); again(x.id, 4); R.i++; next(); };
       return;
@@ -579,7 +670,7 @@ const PLAY = {
       dock('<button class="main" id="rev">Show the answer</button>');
       $('#rev').onclick = () => {
         say(norm(l.show));
-        dock(`<p class="ans">${l.show}</p>${soundLine(l.show)}<p>${l.why}</p><div class="row">${hear(l.show)}<button class="pill" id="y">I said that</button><button class="pill" id="n">I missed something</button></div>`);
+        dock(`<p class="ans">${l.show}</p>${soundLine(l.show)}<p>${l.why}</p><div class="row">${hear(l.show)}${tryIt(l.show)}<button class="pill" id="y">I said that</button><button class="pill" id="n">I missed something</button></div>`);
         $('#y').onclick = () => result(x, { ok: true, ans: l.show }); $('#n').onclick = () => result(x, { ok: false, ans: l.show, why: l.why, head: 'It comes back shortly' });
       };
       return;
@@ -651,7 +742,7 @@ const shelfOf = id => ({ w: 'w', l: 'l', g: 'l', v: 'v' })[id[0]]; // market ord
 const shelf = k => ALL.filter(x => shelfOf(x.id) === k);
 const tally = list => list.reduce((n, x) => { n[level(x.id)]++; return n; }, [0, 0, 0, 0, 0, 0]);
 function comesBack(id) {
-  const x = S.items[id]; if (!x) return ''; const left = x.due - Date.now(), d = Math.round(left / DAY), m = Math.max(1, Math.round(left / MIN)), h = Math.round(left / 36e5);
+  const x = S.items[id]; if (!x) return ''; if (S.away) return 'Paused while you are on vacation.'; const left = x.due - Date.now(), d = Math.round(left / DAY), m = Math.max(1, Math.round(left / MIN)), h = Math.round(left / 36e5);
   return left <= 0 ? 'Ready to review now.' : m < 60 ? `Back in ${m} ${m === 1 ? 'minute' : 'minutes'}.` : h < 20 ? `Back in ${h} ${h === 1 ? 'hour' : 'hours'}.` : d <= 1 ? 'Back in about a day.' : d < 45 ? `Back in ${d} days.` : `Back in about ${Math.round(d / 30)} months.`;
 }
 const lib = { kind: 'w', lv: 'met', find: '' };
@@ -668,7 +759,7 @@ function library() {
     const rows = all.map(x => [x, ...SHELF[lib.kind][1](x)]).filter(([x, es, en]) => want ? flat(es + ' ' + en).includes(want) : lib.lv === 'met' ? level(x.id) : level(x.id) === +lib.lv).sort((a, b) => level(b[0].id) - level(a[0].id) || key(a[1]).localeCompare(key(b[1]), 'es'));
     $('#what').textContent = want ? `${rows.length} found.` : lib.lv === 'met' ? (rows.length ? 'Tap one to hear it and see when it comes back.' : 'Nothing here yet. Everything you meet in practice lands on this shelf.') : LEVELS[+lib.lv][1];
     $('#rows').innerHTML = rows.map(([x, es, en, more]) => { const lv = level(x.id), order = 'p:' + x.id.slice(2), p = x.id[0] === 'w' ? level(order) : 0;
-      return `<details><summary><span><b lang="es">${es}</b><small>${en}</small></span><span class="lv">${pips(lv)}<small>${LEVELS[lv][0]}</small></span></summary>${soundLine(es)}${more}<div class="row">${hear(es)}</div><p class="quiet">${lv ? comesBack(x.id) : 'You will meet it in practice.'}${p ? ` In market orders: ${LEVELS[p][0].toLowerCase()}.` : ''}</p></details>`; }).join('');
+      return `<details><summary><span><b lang="es">${es}</b><small>${en}</small></span><span class="lv">${pips(lv)}<small>${LEVELS[lv][0]}</small></span></summary>${soundLine(es)}${more}<div class="row">${hear(es)}${tryIt(es)}</div><p class="quiet">${lv ? comesBack(x.id) : 'You will meet it in practice.'}${p ? ` In market orders: ${LEVELS[p][0].toLowerCase()}.` : ''}</p></details>`; }).join('');
     $$('[data-lv]').forEach(b => b.onclick = () => { lib.lv = b.dataset.lv; lib.find = $('#find').value = ''; draw(); $(`[data-lv="${lib.lv}"]`).focus({ preventScroll: true }); });
   };
   $$('[data-kind]').forEach(b => b.onclick = () => { lib.kind = b.dataset.kind; $$('[data-kind]').forEach(c => c.setAttribute('aria-pressed', c === b)); draw(); });
@@ -707,7 +798,7 @@ function play(at, replay = false, custom = null) {
     const m = $('#mean'); if (m) m.onclick = () => { m.outerHTML = `<p class="quiet">${b.e}</p>`; };
     const h = $('#hr'); if (h) h.onclick = () => say(me(b.s), false, CAST[b.c]?.pitch);
   };
-  const tools = b => `${help ? `<p class="en">${b.e}</p>` : ''}<p class="gloss" role="status"></p><div class="row">${voice ? '<button class="pill" id="hr">Hear it</button>' : ''}${help ? '' : '<button class="link" id="mean">What does it mean?</button>'}</div>`;
+  const tools = b => `${help ? `<p class="en">${b.e}</p>` : ''}<p class="gloss" role="status"></p><div class="row">${voice ? '<button class="pill" id="hr">Hear it</button>' : ''}${b.c !== 'licenciado' && /\p{L}/u.test(b.s) ? tryIt(me(b.s)) : ''}${help ? '' : '<button class="link" id="mean">What does it mean?</button>'}</div>`;
   const last = () => lines.length ? `<div class="recall">${said(lines.at(-1))}${help ? `<p class="en">${lines.at(-1).e}</p>` : ''}<p class="gloss" role="status"></p></div>` : '';
 
   function step() {
@@ -766,7 +857,7 @@ function play(at, replay = false, custom = null) {
       $$('#q button,#q input').forEach(x => x.disabled = true); say(show);
       const again = !ok && tries === 0;
       if (again) { dock(`<h3>${cur ? CAST[cur].name + ' looks confused' : 'Not quite'}</h3>${tip ? `<p>You said: ${tip}</p>` : ''}<p>${b.why}</p><button class="main" id="nxt">Say it again</button>`, 'bad'); hush(); }
-      else dock(`<h3>${ok ? 'Said like you live here' : 'Here is how to say it'}</h3>${ok && tip ? `<p>${tip}</p>` : ''}<p class="ans" lang="es">${show}</p><p>${b.why}</p><div class="row" style="margin-bottom:10px">${hear(show)}<span class="quiet">Say it out loud once.</span></div><button class="main" id="nxt">Continue</button>`, ok ? 'good' : 'bad');
+      else dock(`<h3>${ok ? 'Said like you live here' : 'Here is how to say it'}</h3>${ok && tip ? `<p>${tip}</p>` : ''}<p class="ans" lang="es">${show}</p><p>${b.why}</p><div class="row" style="margin-bottom:10px">${hear(show)}${tryIt(show)}${VOICE.can ? '' : '<span class="quiet">Say it out loud once.</span>'}</div><button class="main" id="nxt">Continue</button>`, ok ? 'good' : 'bad');
       $('#nxt').onclick = again ? () => (sc.boss && hearts <= 0) ? lost() : make(b, 1) : step; $('#nxt').focus({ preventScroll: true });
     };
     if (b.type) { box_(`${last()}<h2 class="goal">${goal}</h2>${tip(b)}<div style="margin-top:12px">${field('Your line in Spanish')}</div>`); const go = () => { const v = $('#in').value, j = judge(v, oks); after(j.ok, j.ok ? j.tip : v.replace(/[<>&]/g, '')); }; checkButton(go, 'Say it'); wireField(go); return; }
@@ -816,7 +907,7 @@ function play(at, replay = false, custom = null) {
     if (sc.lot) {
       now_ = null; size(false); $('#eng').hidden = true; $('.dock').hidden = false;
       sc.words.filter(w => !S.items['w:' + w]).forEach(w => S.items['w:' + w] = { b: 0, due: Date.now() }); save();
-      $('#stage').innerHTML = ART.street();
+      $('#stage').innerHTML = ART.street(sc.id);
       box_(`<h2>${before ? (sc.event ? 'People are talking about San Jacinto' : sc.people ? 'Open for business' : 'It is your town now') : 'Good to see you again'}</h2>${before && sc.people ? `<p class="pop"><b>${num(before)}</b> → <b>${num(population())}</b> people</p>` : `<p class="pop"><b>${num(population())}</b> people</p>`}<h3 style="margin-top:14px">Words to keep</h3>${sc.words.map(w => byId['w:' + w].d).map(w => `<p class="kept"><b lang="es">${w.es}</b> ${w.en}</p>`).join('')}<p class="quiet">${helped ? 'Visit any time. Next time, try it without English.' : slips ? 'Come back whenever you like.' : 'A whole visit in Spanish, without a slip.'}</p>`);
       dock('<button class="main" id="nxt">Back to town</button>'); $('#nxt').onclick = () => go('town'); return;
     }

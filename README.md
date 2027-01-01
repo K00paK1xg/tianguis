@@ -23,6 +23,7 @@ Chapter 1, *La campana*: a village bell disappears on fiesta day, and you find i
 | `style.css` | Colors and layout |
 | `fonts/` | One typeface per character, bundled so the app works offline (licenses in `LICENSES.txt`) |
 | `sounds.js` | Pronunciation notes and syllables, worked out from spelling. |
+| `voice.js` | The Say it sheet: recording, comparing, and the optional word check. |
 | `sw.js` | Offline support and updates. After any change, raise the number in `CACHE` here and `VERSION` in `app.js` to match, and upload both. Open apps then show an update button. |
 
 Keep existing `id` values in `content.js`, because saved progress is attached to them.
@@ -49,7 +50,7 @@ Four scenes sit outside the main story. Each opens in a different way: finishing
 
 ## How the review schedule works
 
-A correct answer moves an item up only if it was due. Waits grow from 10 minutes to 1, 3, 7, 16, 35, 90 and 180 days. A miss halves the item's level and brings it back in the same round. Review rounds hold only things already met, and learning rounds only new ones: 5 at a time, 3 once 6 reviews are waiting, and none from 14, so reviews never pile up. Each answer is saved as it is given, so leaving a round early loses nothing. "Recalled after a day+" on the home screen counts only answers given after a wait of at least a day.
+A correct answer moves an item up only if it was due. Waits grow from 10 minutes to 1, 3, 7, 16, 35, 90 and 180 days. A miss halves the item's level and brings it back in the same round. Review rounds hold only things already met, and learning rounds only new ones: 5 at a time, 3 once 6 reviews are waiting, and none from 14, so reviews never pile up. Each answer is saved as it is given, so leaving a round early loses nothing. Vacation mode (`S.away`) stops reviews and new words; coming back moves every due date later by the time away. "Recalled after a day+" on the home screen counts only answers given after a wait of at least a day.
 
 ## Learn first, then prove it
 
@@ -65,3 +66,13 @@ Rank counts only items remembered after a wait of a day or more, so it can't be 
 - Speaking is self-graded. The app does not record or score your accent.
 - Lessons cover the present tense and "going to" at beginner level.
 - The Spanish has not yet been reviewed by a native speaker.
+
+## Say it: recording and the word check
+
+`voice.js` holds the **Say it** sheet. Recording uses the phone's microphone; clips stay in memory and are deleted when the sheet closes. They are never saved or uploaded by this app.
+
+**Check my words** uses the browser's speech recognition where it exists. The browser may send audio to Apple or Google. It reports which words were understood, not how good an accent is, and it is unreliable in iPhone home-screen apps, so it is optional, never affects pesos or progress, and turns itself off after two failures in a row.
+
+## Add to Home Screen banner
+
+`SETUP` in `app.js` works out the device and browser and `HOW` holds the steps for each. Chrome on Android and desktop installs with one tap. Not now hides the banner for 3 days; Don't show again hides it for good (localStorage key `tianguis-banner`). iPhones, iPads and Mac Safari keep an installed app's storage apart from the browser's, so the steps start by copying progress and the new app offers to paste it.
